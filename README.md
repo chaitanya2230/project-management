@@ -12,10 +12,18 @@ Original multi-user project and team management web application (*TeamBoard* is 
 ## Current Status
 
 - **Phase 0:** Documentation, architecture, database design & ADRs complete ([docs/](docs/)).
-- **Phase 1:** Repository foundation & minimal TeamBoard application shell (no auth, Supabase, workspaces, projects, or tasks yet).
-- **Next:** Phase 2 — Authentication & `profiles` table.
+- **Phase 1:** Repository foundation & minimal TeamBoard application shell complete locally.
+- **Phase 2:** Authentication & `profiles` implemented locally (hosted DB migration apply & live verification pending).
+- **Phase 3:** Workspaces, 4 roles & single-use 7-day copyable invites implemented locally (hosted DB migration apply & live verification pending).
+- **Phase 4:** Projects module implemented locally (workspace-wide visibility, no `project_members`; checks & hosted DB pending).
+- **Phase 5:** Tasks, URL-synced basic list filters, 3-column Kanban board & live overview metrics implemented locally (completes MVP code; checks & hosted DB pending).
+- **Phase 6:** Collaboration module implemented locally (comments, append-only activity feed, recipient-only notifications, private `task-attachments` bucket).
+- **Phase 7:** Advanced planning implemented locally (calendar, milestones, subtasks, finish-to-start dependencies with cycle prevention).
+- **Phase 8:** Productivity & reporting implemented locally (time tracking, real-DB progress/workload reports, formula-injection-safe CSV export, workspace-scoped templates, personal saved views).
+- **Phases 9–10:** Disabled-by-default AI boundary (`src/features/ai/provider.ts`), GitHub Actions CI (`.github/workflows/ci.yml`), and QA/release runbook ([docs/QA_AND_RELEASE_RUNBOOK.md](docs/QA_AND_RELEASE_RUNBOOK.md)).
+- **Next:** Follow [docs/QA_AND_RELEASE_RUNBOOK.md](docs/QA_AND_RELEASE_RUNBOOK.md) — install under Node.js 22+, run `typecheck`/`lint`/`test`/`build`, apply Migrations `000001`–`000008` in order with approval, and run the multi-account RLS matrix.
 
-See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for Phases 0–10.
+See [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md) and [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for current audit status and Phases 0–10.
 
 ## Local Setup
 
