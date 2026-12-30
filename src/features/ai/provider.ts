@@ -23,7 +23,9 @@ export const aiPlanProposalSchema = z.object({
 
 export type AiPlanProposal = z.infer<typeof aiPlanProposalSchema>;
 
-export function isAiAssistantEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+export function isAiAssistantEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
   return env.AI_ASSISTANT_ENABLED === "true" && Boolean(env.AI_PROVIDER_API_KEY?.trim());
 }
 

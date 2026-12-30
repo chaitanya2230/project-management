@@ -74,27 +74,49 @@ CREATE POLICY milestones_delete_admin_owner
   USING (private.has_workspace_role(workspace_id, ARRAY['owner', 'admin']));
 
 -- 2. Subtasks & Milestone Linkage on public.tasks -----------------------------
-ALTER TABLE public.tasks
-  ADD CONSTRAINT tasks_id_project_workspace_unique UNIQUE (id, project_id, workspace_id);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'tasks_id_project_workspace_unique'
+  ) THEN
+    ALTER TABLE public.tasks
+      ADD CONSTRAINT tasks_id_project_workspace_unique UNIQUE (id, project_id, workspace_id);
+  END IF;
+END $$;
 
 ALTER TABLE public.tasks
   ADD COLUMN IF NOT EXISTS parent_task_id uuid,
   ADD COLUMN IF NOT EXISTS milestone_id uuid;
 
-ALTER TABLE public.tasks
-  ADD CONSTRAINT tasks_no_self_parent CHECK (parent_task_id IS NULL OR parent_task_id <> id);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'tasks_no_self_parent'
+  ) THEN
+    ALTER TABLE public.tasks
+      ADD CONSTRAINT tasks_no_self_parent CHECK (parent_task_id IS NULL OR parent_task_id <> id);
+  END IF;
 
-ALTER TABLE public.tasks
-  ADD CONSTRAINT tasks_parent_same_project_fkey
-    FOREIGN KEY (parent_task_id, project_id, workspace_id)
-    REFERENCES public.tasks(id, project_id, workspace_id)
-    ON DELETE CASCADE;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'tasks_parent_same_project_fkey'
+  ) THEN
+    ALTER TABLE public.tasks
+      ADD CONSTRAINT tasks_parent_same_project_fkey
+        FOREIGN KEY (parent_task_id, project_id, workspace_id)
+        REFERENCES public.tasks(id, project_id, workspace_id)
+        ON DELETE CASCADE;
+  END IF;
 
-ALTER TABLE public.tasks
-  ADD CONSTRAINT tasks_milestone_same_project_fkey
-    FOREIGN KEY (milestone_id, project_id, workspace_id)
-    REFERENCES public.milestones(id, project_id, workspace_id)
-    ON DELETE SET NULL;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'tasks_milestone_same_project_fkey'
+  ) THEN
+    ALTER TABLE public.tasks
+      ADD CONSTRAINT tasks_milestone_same_project_fkey
+        FOREIGN KEY (milestone_id, project_id, workspace_id)
+        REFERENCES public.milestones(id, project_id, workspace_id)
+        ON DELETE SET NULL;
+  END IF;
+END $$;
 
 GRANT INSERT (parent_task_id, milestone_id) ON public.tasks TO authenticated;
 GRANT UPDATE (parent_task_id, milestone_id) ON public.tasks TO authenticated;

@@ -69,7 +69,9 @@ export function TaskDetailSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="flex w-full max-w-md flex-col gap-5 overflow-y-auto p-6">
         <SheetHeader>
-          <SheetTitle className="text-left text-base">{task.title}</SheetTitle>
+          <SheetTitle className="not-sr-only text-left text-base font-semibold text-[var(--foreground)]">
+            {task.title}
+          </SheetTitle>
           <p className="text-left text-xs text-[var(--muted-foreground)]">
             Project: {task.projectName}
             {isArchived ? " (Archived — read-only)" : ""}
