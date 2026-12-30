@@ -1,0 +1,3 @@
+-- Safe placeholder seed file.
+-- Do NOT run destructive resets against the shared hosted Supabase dev database.
+-- Local Docker seed data can be added here in later phases if needed.

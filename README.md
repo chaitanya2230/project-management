@@ -1,0 +1,82 @@
+# TeamBoard
+
+Original multi-user project and team management web application (*TeamBoard* is a temporary working name). Built incrementally on a **$0 free-tier target** with strong server-side and PostgreSQL Row Level Security (RLS) foundations.
+
+## Tech Stack
+
+- **Frontend:** Next.js (App Router), React, TypeScript (strict), Tailwind CSS, shadcn/ui, Lucide icons
+- **Backend (Phase 2+):** Supabase (Auth + PostgreSQL, `@supabase/supabase-js`, `@supabase/ssr`)
+- **Testing & Quality:** Vitest, React Testing Library, ESLint, Prettier
+- **Tooling:** npm, Git, GitHub
+
+## Current Status
+
+- **Phase 0:** Documentation, architecture, database design & ADRs complete ([docs/](docs/)).
+- **Phase 1:** Repository foundation & minimal TeamBoard application shell (no auth, Supabase, workspaces, projects, or tasks yet).
+- **Next:** Phase 2 — Authentication & `profiles` table.
+
+See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for Phases 0–10.
+
+## Local Setup
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy environment placeholders (needed starting Phase 2):
+   ```bash
+   cp .env.example .env.local
+   ```
+   Never commit `.env.local` or put `SUPABASE_SERVICE_ROLE_KEY` in any `NEXT_PUBLIC_*` variable.
+3. Start the dev server:
+   ```bash
+   npm run dev
+   ```
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start Next.js development server |
+| `npm run build` | Create production build |
+| `npm run start` | Run production build locally |
+| `npm run lint` | Run ESLint |
+| `npm run typecheck` | Run TypeScript strict typecheck (`tsc --noEmit`) |
+| `npm run test` | Run Vitest unit & component tests once |
+| `npm run test:watch` | Run Vitest in watch mode |
+| `npm run format` | Format source & config files with Prettier |
+
+## Project Structure
+
+```text
+src/
+  app/
+    (app)/       # App shell routes (placeholder pages in Phase 1)
+    (auth)/      # Reserved for Phase 2 authentication pages
+  components/
+    ui/          # shadcn/ui primitives
+    layout/      # AppShell, Sidebar, Topbar
+    shared/      # ThemeProvider, ThemeToggle, TeamBoardLogo, ModulePlaceholder
+  features/      # auth, workspaces, projects, tasks (reserved lightweight modules)
+  hooks/         # Reusable client hooks
+  lib/           # Constants and utilities
+  types/         # Shared TypeScript contracts
+public/          # Static assets
+docs/            # Phase 0 specifications, architecture, ADR & contributing guide
+.agent/          # Antigravity rules and workflows
+tests/           # Vitest setup and test suites
+```
+
+## Documentation
+
+- [Project Brief](docs/PROJECT_BRIEF.md)
+- [Requirements](docs/REQUIREMENTS.md)
+- [UI Guidelines](docs/UI_GUIDELINES.md)
+- [Contributing & Two-Dev Workflow](docs/CONTRIBUTING.md)
+- [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md)
+- [Risk Register](docs/RISK_REGISTER.md)
+- [System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md)
+- [Database Design](docs/architecture/DATABASE_DESIGN.md)
+- [Authentication Design](docs/architecture/AUTHENTICATION_DESIGN.md)
+- [Authorization Design](docs/architecture/AUTHORIZATION_DESIGN.md)
+- [ADR-001 Architecture Baseline](docs/decisions/001-architecture-baseline.md)
