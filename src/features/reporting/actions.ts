@@ -32,6 +32,17 @@ export async function logTimeEntryAction(
   } = await supabase.auth.getUser();
   if (!user) return { status: "error", message: "Please sign in to continue." };
 
+  const { data: member } = await supabase
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", parsed.data.workspaceId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member || member.role === "viewer") {
+    return { status: "error", message: "You do not have permission to log time." };
+  }
+
   const { error } = await supabase.from("time_entries").insert({
     workspace_id: parsed.data.workspaceId,
     task_id: parsed.data.taskId,
@@ -65,13 +76,28 @@ export async function deleteTimeEntryAction(
   } = await supabase.auth.getUser();
   if (!user) return { status: "error", message: "Please sign in to continue." };
 
-  const { error } = await supabase
+  const { data: member } = await supabase
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", parsed.data.workspaceId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member || member.role === "viewer") {
+    return { status: "error", message: "You do not have permission to delete time entries." };
+  }
+
+  const { data: deleted, error } = await supabase
     .from("time_entries")
     .delete()
     .eq("id", parsed.data.entryId)
-    .eq("workspace_id", parsed.data.workspaceId);
+    .eq("workspace_id", parsed.data.workspaceId)
+    .select("id");
 
   if (error) return { status: "error", message: "Could not delete time entry." };
+  if (!deleted || deleted.length === 0) {
+    return { status: "error", message: "Time entry not found or permission denied." };
+  }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/reports`);
   return { status: "success", message: "Time entry deleted." };

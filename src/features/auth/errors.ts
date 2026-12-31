@@ -6,6 +6,7 @@ export const AUTH_MESSAGES = {
   invalidCredentials: "Invalid email or password.",
   emailNotConfirmed: "Please confirm your email address using the link sent to your inbox.",
   rateLimited: "Too many attempts. Please wait a moment and try again.",
+  serviceUnavailable: "Authentication service is temporarily unavailable. Please try again.",
   signupSuccessConfirm:
     "Account created. If this email is eligible, check your inbox for a confirmation link before signing in.",
   forgotPasswordNeutral:
@@ -23,6 +24,18 @@ interface ErrorLike {
   status?: number;
 }
 
+function isServiceOrNetworkError(error: ErrorLike | null | undefined): boolean {
+  const msg = (error?.message ?? "").toLowerCase();
+  const status = error?.status ?? 0;
+  return (
+    status >= 500 ||
+    msg.includes("fetch failed") ||
+    msg.includes("network") ||
+    msg.includes("invalid api key") ||
+    msg.includes("no api key")
+  );
+}
+
 export function mapLoginError(error: ErrorLike | null | undefined): string {
   const msg = (error?.message ?? "").toLowerCase();
   const code = (error?.code ?? "").toLowerCase();
@@ -32,6 +45,9 @@ export function mapLoginError(error: ErrorLike | null | undefined): string {
   }
   if (code === "email_not_confirmed" || msg.includes("email not confirmed")) {
     return AUTH_MESSAGES.emailNotConfirmed;
+  }
+  if (isServiceOrNetworkError(error)) {
+    return AUTH_MESSAGES.serviceUnavailable;
   }
   return AUTH_MESSAGES.invalidCredentials;
 }
@@ -48,6 +64,9 @@ export function mapSignupError(error: ErrorLike | null | undefined): string {
   }
   if (code === "user_already_exists" || msg.includes("already registered")) {
     return "Unable to create an account with that email. Try signing in or recovering your password.";
+  }
+  if (isServiceOrNetworkError(error)) {
+    return AUTH_MESSAGES.serviceUnavailable;
   }
   return AUTH_MESSAGES.genericError;
 }

@@ -1,23 +1,42 @@
 import type { Metadata } from "next";
-import { CheckSquare } from "lucide-react";
-import { ModulePlaceholder } from "@/components/shared/module-placeholder";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { CheckSquare, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getPreferredActiveWorkspace } from "@/features/workspaces/queries";
 
 export const metadata: Metadata = {
   title: "Tasks",
 };
 
-export default function TasksPage() {
+export default async function TasksPage() {
+  const { active } = await getPreferredActiveWorkspace();
+  if (active) {
+    redirect(`/workspaces/${active.id}/tasks`);
+  }
+
   return (
-    <ModulePlaceholder
-      title="Tasks"
-      phase="Placeholder · Phase 5"
-      description="Task lists, basic filters, and the 3-column Kanban board will connect here in Phase 5."
-      icon={<CheckSquare className="h-5 w-5" aria-hidden="true" />}
-      plannedItems={[
-        "Task CRUD with title, description, assignee, status (todo / in_progress / done), priority, and due date.",
-        "URL-synced task list filters and pagination.",
-        "Accessible Kanban board with drag-and-drop plus keyboard/menu move controls.",
-      ]}
-    />
+    <div className="mx-auto flex w-full max-w-xl">
+      <Card className="w-full">
+        <CardHeader>
+          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--primary-subtle)] text-[var(--primary)]">
+            <CheckSquare className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <CardTitle>Tasks &amp; Kanban</CardTitle>
+          <CardDescription>
+            Create or join a workspace first to manage tasks, filters, and the Kanban board.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild>
+            <Link href="/workspaces/new">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Create workspace
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

@@ -5,27 +5,30 @@ import { describe, expect, it } from "vitest";
 const readMigration = (name: string) =>
   readFileSync(path.resolve(process.cwd(), "supabase/migrations", name), "utf8");
 
+const stripSqlComments = (sql: string) => sql.replace(/--.*$/gm, "");
+
 describe("Phase 4 projects migration static security invariants (not live Postgres RLS)", () => {
   const m4 = readMigration("20261230000004_projects.sql");
+  const m4NoComments = stripSqlComments(m4);
 
   it("enables RLS, revokes PUBLIC/anon, and uses least-privilege column grants", () => {
-    expect(m4).toMatch(/ALTER TABLE public\.projects ENABLE ROW LEVEL SECURITY;/);
-    expect(m4).toMatch(/REVOKE ALL ON public\.projects FROM PUBLIC, anon, authenticated;/);
+    expect(m4NoComments).toMatch(/ALTER TABLE public\.projects ENABLE ROW LEVEL SECURITY;/);
+    expect(m4NoComments).toMatch(/REVOKE ALL ON public\.projects FROM PUBLIC, anon, authenticated;/);
 
-    const insertGrant = m4.match(/GRANT INSERT \(([\s\S]*?)\) ON public\.projects/);
+    const insertGrant = m4NoComments.match(/GRANT INSERT \(([\s\S]*?)\) ON public\.projects/);
     expect(insertGrant).not.toBeNull();
-    expect(insertGrant?.[1]).not.toMatch(/status/);
-    expect(insertGrant?.[1]).not.toMatch(/id/);
+    expect(insertGrant?.[1]).not.toMatch(/\bstatus\b/);
+    expect(insertGrant?.[1]).not.toMatch(/\bid\b/);
 
-    const updateGrant = m4.match(/GRANT UPDATE \(([\s\S]*?)\) ON public\.projects/);
+    const updateGrant = m4NoComments.match(/GRANT UPDATE \(([\s\S]*?)\) ON public\.projects/);
     expect(updateGrant).not.toBeNull();
-    expect(updateGrant?.[1]).not.toMatch(/workspace_id/);
-    expect(updateGrant?.[1]).not.toMatch(/created_by/);
+    expect(updateGrant?.[1]).not.toMatch(/\bworkspace_id\b/);
+    expect(updateGrant?.[1]).not.toMatch(/\bcreated_by\b/);
   });
 
   it("defines UNIQUE (id, workspace_id) and does not create project_members in MVP", () => {
-    expect(m4).toMatch(/UNIQUE \(id, workspace_id\)/);
-    expect(m4).not.toMatch(/CREATE TABLE[\s\S]*project_members/i);
+    expect(m4NoComments).toMatch(/UNIQUE \(id, workspace_id\)/);
+    expect(m4NoComments).not.toMatch(/CREATE TABLE[\s\S]*?project_members/i);
   });
 
   it("revokes execute on earlier private trigger helpers and locks immutable project columns", () => {

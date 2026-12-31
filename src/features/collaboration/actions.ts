@@ -8,6 +8,7 @@ import {
   notificationIdSchema,
   updateCommentSchema,
 } from "@/features/collaboration/schemas";
+import { uuidSchema } from "@/features/workspaces/schemas";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export interface CollabActionState {
@@ -83,14 +84,29 @@ export async function updateCommentAction(
   } = await supabase.auth.getUser();
   if (!user) return { status: "error", message: "Please sign in to continue." };
 
-  const { error } = await supabase
+  const { data: member } = await supabase
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", parsed.data.workspaceId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member || member.role === "viewer") {
+    return { status: "error", message: "You do not have permission to edit comments." };
+  }
+
+  const { data: updated, error } = await supabase
     .from("task_comments")
     .update({ body: parsed.data.body })
     .eq("id", parsed.data.commentId)
     .eq("workspace_id", parsed.data.workspaceId)
-    .eq("author_id", user.id);
+    .eq("author_id", user.id)
+    .select("id");
 
   if (error) return { status: "error", message: "Could not update comment." };
+  if (!updated || updated.length === 0) {
+    return { status: "error", message: "Comment not found or you do not have permission to edit it." };
+  }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/tasks`);
   return { status: "success", message: "Comment updated." };
@@ -114,13 +130,28 @@ export async function deleteCommentAction(
   } = await supabase.auth.getUser();
   if (!user) return { status: "error", message: "Please sign in to continue." };
 
-  const { error } = await supabase
+  const { data: member } = await supabase
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", parsed.data.workspaceId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member || member.role === "viewer") {
+    return { status: "error", message: "You do not have permission to delete comments." };
+  }
+
+  const { data: deleted, error } = await supabase
     .from("task_comments")
     .delete()
     .eq("id", parsed.data.commentId)
-    .eq("workspace_id", parsed.data.workspaceId);
+    .eq("workspace_id", parsed.data.workspaceId)
+    .select("id");
 
   if (error) return { status: "error", message: "Could not delete comment." };
+  if (!deleted || deleted.length === 0) {
+    return { status: "error", message: "Comment not found or you do not have permission to delete it." };
+  }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/tasks`);
   return { status: "success", message: "Comment deleted." };
@@ -144,20 +175,27 @@ export async function markNotificationReadAction(
   } = await supabase.auth.getUser();
   if (!user) return { status: "error", message: "Please sign in to continue." };
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("notifications")
     .update({ read_at: new Date().toISOString() })
     .eq("id", parsed.data.notificationId)
     .eq("workspace_id", parsed.data.workspaceId)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .select("id");
 
   if (error) return { status: "error", message: "Could not mark notification as read." };
+  if (!updated || updated.length === 0) {
+    return { status: "error", message: "Notification not found." };
+  }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/notifications`);
   return { status: "success" };
 }
 
 export async function markAllNotificationsReadAction(workspaceId: string): Promise<CollabActionState> {
+  if (!uuidSchema.safeParse(workspaceId).success) {
+    return { status: "error", message: "Invalid workspace reference." };
+  }
   const supabase = await createServerSupabaseClient();
   if (!supabase) return { status: "error", message: "Supabase is not configured." };
 

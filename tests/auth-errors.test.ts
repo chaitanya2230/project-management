@@ -33,4 +33,12 @@ describe("auth error mapping", () => {
       AUTH_MESSAGES.genericError,
     );
   });
+
+  it("distinguishes server/network/API-key failures from invalid credentials", () => {
+    expect(mapLoginError({ status: 500, message: "Database error querying schema" })).toBe(
+      AUTH_MESSAGES.serviceUnavailable,
+    );
+    expect(mapLoginError({ message: "fetch failed" })).toBe(AUTH_MESSAGES.serviceUnavailable);
+    expect(mapSignupError({ message: "Invalid API key" })).toBe(AUTH_MESSAGES.serviceUnavailable);
+  });
 });

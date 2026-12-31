@@ -265,6 +265,24 @@ ON CONFLICT (id) DO UPDATE SET
   file_size_limit = 5242880,
   allowed_mime_types = EXCLUDED.allowed_mime_types;
 
+-- Safe UUID parser for storage object folder names (avoids unsafe AND short-circuit casts)
+CREATE OR REPLACE FUNCTION private.try_parse_uuid(value text)
+RETURNS uuid
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = ''
+AS $$
+BEGIN
+  IF value IS NULL OR value !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+    RETURN NULL;
+  END IF;
+  RETURN value::uuid;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.try_parse_uuid(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.try_parse_uuid(text) TO authenticated;
+
 -- Storage objects RLS: path convention <workspace_id>/<task_id>/<uuid>-<safe-filename>
 DROP POLICY IF EXISTS storage_task_attachments_select ON storage.objects;
 CREATE POLICY storage_task_attachments_select
@@ -273,8 +291,8 @@ CREATE POLICY storage_task_attachments_select
   TO authenticated
   USING (
     bucket_id = 'task-attachments'
-    AND (storage.foldername(name))[1] ~ '^[0-9a-f-]{36}$'
-    AND private.is_workspace_member(((storage.foldername(name))[1])::uuid)
+    AND private.try_parse_uuid((storage.foldername(name))[1]) IS NOT NULL
+    AND private.is_workspace_member(private.try_parse_uuid((storage.foldername(name))[1]))
   );
 
 DROP POLICY IF EXISTS storage_task_attachments_insert ON storage.objects;
@@ -284,9 +302,9 @@ CREATE POLICY storage_task_attachments_insert
   TO authenticated
   WITH CHECK (
     bucket_id = 'task-attachments'
-    AND (storage.foldername(name))[1] ~ '^[0-9a-f-]{36}$'
+    AND private.try_parse_uuid((storage.foldername(name))[1]) IS NOT NULL
     AND private.has_workspace_role(
-      ((storage.foldername(name))[1])::uuid,
+      private.try_parse_uuid((storage.foldername(name))[1]),
       ARRAY['owner', 'admin', 'member']
     )
   );
@@ -298,16 +316,16 @@ CREATE POLICY storage_task_attachments_delete
   TO authenticated
   USING (
     bucket_id = 'task-attachments'
-    AND (storage.foldername(name))[1] ~ '^[0-9a-f-]{36}$'
+    AND private.try_parse_uuid((storage.foldername(name))[1]) IS NOT NULL
     AND (
       private.has_workspace_role(
-        ((storage.foldername(name))[1])::uuid,
+        private.try_parse_uuid((storage.foldername(name))[1]),
         ARRAY['owner', 'admin']
       )
       OR (
         owner = auth.uid()
         AND private.has_workspace_role(
-          ((storage.foldername(name))[1])::uuid,
+          private.try_parse_uuid((storage.foldername(name))[1]),
           ARRAY['member']
         )
       )

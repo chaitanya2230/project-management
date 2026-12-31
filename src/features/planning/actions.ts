@@ -83,13 +83,28 @@ export async function updateMilestoneStatusAction(
   } = await supabase.auth.getUser();
   if (!user) return { status: "error", message: "Please sign in to continue." };
 
-  const { error } = await supabase
+  const { data: member } = await supabase
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", parsed.data.workspaceId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member || member.role === "viewer") {
+    return { status: "error", message: "You do not have permission to update milestones." };
+  }
+
+  const { data: updated, error } = await supabase
     .from("milestones")
     .update({ status: parsed.data.status })
     .eq("id", parsed.data.milestoneId)
-    .eq("workspace_id", parsed.data.workspaceId);
+    .eq("workspace_id", parsed.data.workspaceId)
+    .select("id");
 
   if (error) return { status: "error", message: "Could not update milestone." };
+  if (!updated || updated.length === 0) {
+    return { status: "error", message: "Milestone not found or permission denied." };
+  }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
   return { status: "success", message: "Milestone updated." };
@@ -113,13 +128,28 @@ export async function deleteMilestoneAction(
   } = await supabase.auth.getUser();
   if (!user) return { status: "error", message: "Please sign in to continue." };
 
-  const { error } = await supabase
+  const { data: member } = await supabase
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", parsed.data.workspaceId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member || (member.role !== "owner" && member.role !== "admin")) {
+    return { status: "error", message: "Only owners and admins can delete milestones." };
+  }
+
+  const { data: deleted, error } = await supabase
     .from("milestones")
     .delete()
     .eq("id", parsed.data.milestoneId)
-    .eq("workspace_id", parsed.data.workspaceId);
+    .eq("workspace_id", parsed.data.workspaceId)
+    .select("id");
 
   if (error) return { status: "error", message: "Could not delete milestone." };
+  if (!deleted || deleted.length === 0) {
+    return { status: "error", message: "Milestone not found or permission denied." };
+  }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
   return { status: "success", message: "Milestone deleted." };
@@ -146,6 +176,17 @@ export async function addDependencyAction(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { status: "error", message: "Please sign in to continue." };
+
+  const { data: member } = await supabase
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", parsed.data.workspaceId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member || member.role === "viewer") {
+    return { status: "error", message: "You do not have permission to add dependencies." };
+  }
 
   const { error } = await supabase.from("task_dependencies").insert({
     workspace_id: parsed.data.workspaceId,
@@ -185,13 +226,28 @@ export async function removeDependencyAction(
   } = await supabase.auth.getUser();
   if (!user) return { status: "error", message: "Please sign in to continue." };
 
-  const { error } = await supabase
+  const { data: member } = await supabase
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", parsed.data.workspaceId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member || member.role === "viewer") {
+    return { status: "error", message: "You do not have permission to remove dependencies." };
+  }
+
+  const { data: deleted, error } = await supabase
     .from("task_dependencies")
     .delete()
     .eq("id", parsed.data.dependencyId)
-    .eq("workspace_id", parsed.data.workspaceId);
+    .eq("workspace_id", parsed.data.workspaceId)
+    .select("id");
 
   if (error) return { status: "error", message: "Could not remove dependency." };
+  if (!deleted || deleted.length === 0) {
+    return { status: "error", message: "Dependency not found or permission denied." };
+  }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
   return { status: "success", message: "Dependency removed." };
