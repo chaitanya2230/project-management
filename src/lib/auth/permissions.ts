@@ -80,3 +80,45 @@ export function canRemoveMember(params: {
   }
   return false;
 }
+
+export function canCreateProject(role: WorkspaceRole): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
+
+export function canEditProject(params: {
+  actorRole: WorkspaceRole;
+  actorUserId: string;
+  projectCreatedBy: string | null;
+}): boolean {
+  const { actorRole, actorUserId, projectCreatedBy } = params;
+  if (actorRole === "owner" || actorRole === "admin") return true;
+  if (actorRole === "member") {
+    return projectCreatedBy !== null && projectCreatedBy === actorUserId;
+  }
+  return false;
+}
+
+export function canDeleteProject(role: WorkspaceRole): boolean {
+  return role === "owner" || role === "admin";
+}
+
+export function canCreateTask(role: WorkspaceRole): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
+
+export function canEditTask(role: WorkspaceRole): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
+
+export function canDeleteTask(params: {
+  actorRole: WorkspaceRole;
+  actorUserId: string;
+  taskCreatedBy: string | null;
+}): boolean {
+  const { actorRole, actorUserId, taskCreatedBy } = params;
+  if (actorRole === "owner" || actorRole === "admin") return true;
+  if (actorRole === "member") {
+    return taskCreatedBy !== null && taskCreatedBy === actorUserId;
+  }
+  return false;
+}

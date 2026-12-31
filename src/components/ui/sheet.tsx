@@ -53,6 +53,10 @@ export function SheetContent({
   );
 }
 
+export function SheetHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("flex flex-col gap-1 pr-6 text-left", className)} {...props} />;
+}
+
 export function SheetTitle({
   className,
   ...props

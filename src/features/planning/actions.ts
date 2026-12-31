@@ -1,0 +1,198 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import {
+  addDependencySchema,
+  createMilestoneSchema,
+  deleteMilestoneSchema,
+  removeDependencySchema,
+  updateMilestoneStatusSchema,
+} from "@/features/planning/schemas";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export interface PlanningActionState {
+  status: "idle" | "success" | "error";
+  message?: string;
+}
+
+export async function createMilestoneAction(
+  _prev: PlanningActionState,
+  formData: FormData,
+): Promise<PlanningActionState> {
+  const parsed = createMilestoneSchema.safeParse({
+    workspaceId: formData.get("workspaceId"),
+    projectId: formData.get("projectId"),
+    title: formData.get("title"),
+    description: formData.get("description") ?? undefined,
+    dueDate: formData.get("dueDate"),
+  });
+  if (!parsed.success) {
+    return { status: "error", message: parsed.error.issues[0]?.message ?? "Invalid milestone." };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { status: "error", message: "Supabase is not configured." };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { status: "error", message: "Please sign in to continue." };
+
+  const { data: member } = await supabase
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", parsed.data.workspaceId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member || member.role === "viewer") {
+    return { status: "error", message: "You do not have permission to create milestones." };
+  }
+
+  const { error } = await supabase.from("milestones").insert({
+    workspace_id: parsed.data.workspaceId,
+    project_id: parsed.data.projectId,
+    title: parsed.data.title,
+    description: parsed.data.description,
+    due_date: parsed.data.dueDate,
+    created_by: user.id,
+  });
+
+  if (error) return { status: "error", message: "Could not create milestone." };
+
+  revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
+  return { status: "success", message: "Milestone created." };
+}
+
+export async function updateMilestoneStatusAction(
+  _prev: PlanningActionState,
+  formData: FormData,
+): Promise<PlanningActionState> {
+  const parsed = updateMilestoneStatusSchema.safeParse({
+    workspaceId: formData.get("workspaceId"),
+    milestoneId: formData.get("milestoneId"),
+    status: formData.get("status"),
+  });
+  if (!parsed.success) return { status: "error", message: "Invalid milestone update." };
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { status: "error", message: "Supabase is not configured." };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { status: "error", message: "Please sign in to continue." };
+
+  const { error } = await supabase
+    .from("milestones")
+    .update({ status: parsed.data.status })
+    .eq("id", parsed.data.milestoneId)
+    .eq("workspace_id", parsed.data.workspaceId);
+
+  if (error) return { status: "error", message: "Could not update milestone." };
+
+  revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
+  return { status: "success", message: "Milestone updated." };
+}
+
+export async function deleteMilestoneAction(
+  _prev: PlanningActionState,
+  formData: FormData,
+): Promise<PlanningActionState> {
+  const parsed = deleteMilestoneSchema.safeParse({
+    workspaceId: formData.get("workspaceId"),
+    milestoneId: formData.get("milestoneId"),
+  });
+  if (!parsed.success) return { status: "error", message: "Invalid milestone reference." };
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { status: "error", message: "Supabase is not configured." };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { status: "error", message: "Please sign in to continue." };
+
+  const { error } = await supabase
+    .from("milestones")
+    .delete()
+    .eq("id", parsed.data.milestoneId)
+    .eq("workspace_id", parsed.data.workspaceId);
+
+  if (error) return { status: "error", message: "Could not delete milestone." };
+
+  revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
+  return { status: "success", message: "Milestone deleted." };
+}
+
+export async function addDependencyAction(
+  _prev: PlanningActionState,
+  formData: FormData,
+): Promise<PlanningActionState> {
+  const parsed = addDependencySchema.safeParse({
+    workspaceId: formData.get("workspaceId"),
+    projectId: formData.get("projectId"),
+    predecessorTaskId: formData.get("predecessorTaskId"),
+    successorTaskId: formData.get("successorTaskId"),
+  });
+  if (!parsed.success) {
+    return { status: "error", message: parsed.error.issues[0]?.message ?? "Invalid dependency." };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { status: "error", message: "Supabase is not configured." };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { status: "error", message: "Please sign in to continue." };
+
+  const { error } = await supabase.from("task_dependencies").insert({
+    workspace_id: parsed.data.workspaceId,
+    project_id: parsed.data.projectId,
+    predecessor_task_id: parsed.data.predecessorTaskId,
+    successor_task_id: parsed.data.successorTaskId,
+    dependency_type: "finish_to_start",
+    created_by: user.id,
+  });
+
+  if (error) {
+    if (error.code === "23514") {
+      return { status: "error", message: "Circular or self-referencing dependency is not allowed." };
+    }
+    return { status: "error", message: "Could not add dependency." };
+  }
+
+  revalidatePath(`/workspaces/${parsed.data.workspaceId}/projects/${parsed.data.projectId}`);
+  return { status: "success", message: "Dependency added." };
+}
+
+export async function removeDependencyAction(
+  _prev: PlanningActionState,
+  formData: FormData,
+): Promise<PlanningActionState> {
+  const parsed = removeDependencySchema.safeParse({
+    workspaceId: formData.get("workspaceId"),
+    dependencyId: formData.get("dependencyId"),
+  });
+  if (!parsed.success) return { status: "error", message: "Invalid dependency reference." };
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { status: "error", message: "Supabase is not configured." };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { status: "error", message: "Please sign in to continue." };
+
+  const { error } = await supabase
+    .from("task_dependencies")
+    .delete()
+    .eq("id", parsed.data.dependencyId)
+    .eq("workspace_id", parsed.data.workspaceId);
+
+  if (error) return { status: "error", message: "Could not remove dependency." };
+
+  revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
+  return { status: "success", message: "Dependency removed." };
+}
