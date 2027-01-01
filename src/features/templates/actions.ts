@@ -604,7 +604,12 @@ export async function createProjectFromTemplateAction(
   const createdProjectId = rpcRows?.[0]?.project_id;
   if (rpcError || !createdProjectId) {
     if (rpcError) {
-      console.error("[templates] create_project_from_template failed", { code: rpcError.code });
+      console.error("[templates] create_project_from_template failed", {
+        code: rpcError.code,
+        message: rpcError.message,
+        details: rpcError.details,
+        hint: rpcError.hint,
+      });
       if (rpcError.code === "23514") {
         return {
           status: "error",
