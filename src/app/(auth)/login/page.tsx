@@ -23,18 +23,20 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     initialNotice = AUTH_MESSAGES.configRequired;
   } else if (params.error === "auth_failed") {
     initialNotice = "Authentication could not be completed. Please try signing in again.";
+  } else if (params.error === "session_expired") {
+    initialNotice = "Your session has expired. Please sign in again to continue.";
   }
 
   return (
     <AuthCard
-      title="Sign in to TeamBoard"
-      description="Enter your email and password to access your account."
+      title="Welcome back"
+      description="Sign in to your TeamBoard workspace to continue."
       footer={
         <>
           New to TeamBoard?{" "}
           <Link
             href={nextPath ? `/signup?next=${encodeURIComponent(nextPath)}` : "/signup"}
-            className="font-medium text-[var(--primary)] hover:underline"
+            className="font-semibold text-violet-600 hover:text-violet-700 hover:underline dark:text-violet-400 dark:hover:text-violet-300"
           >
             Create an account
           </Link>

@@ -28,7 +28,10 @@ export default async function ForgotPasswordPage({ searchParams }: ForgotPasswor
       title="Recover your password"
       description="Enter your email address and we will send a password reset link if an account exists."
       footer={
-        <Link href="/login" className="font-medium text-[var(--primary)] hover:underline">
+        <Link
+          href="/login"
+          className="font-semibold text-violet-600 hover:text-violet-700 hover:underline dark:text-violet-400 dark:hover:text-violet-300"
+        >
           Back to sign in
         </Link>
       }

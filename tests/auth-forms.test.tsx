@@ -77,4 +77,45 @@ describe("auth forms UI", () => {
     expect(emailInput).toHaveAttribute("readonly");
     expect(screen.getByRole("button", { name: "Save profile" })).toBeInTheDocument();
   });
+
+  it("toggles password visibility on login and signup forms", async () => {
+    const user = userEvent.setup();
+    render(<LoginForm />);
+
+    const passwordInput = screen.getByLabelText("Password");
+    expect(passwordInput).toHaveAttribute("type", "password");
+
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(passwordInput).toHaveAttribute("type", "text");
+    expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(passwordInput).toHaveAttribute("type", "password");
+  });
+
+  it("validates login and signup inputs client-side before submission", async () => {
+    const user = userEvent.setup();
+    const { loginAction, signupAction } = await import("@/features/auth/actions");
+    vi.mocked(loginAction).mockClear();
+    vi.mocked(signupAction).mockClear();
+
+    const { unmount } = render(<LoginForm />);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(screen.getByText("Email is required.")).toBeInTheDocument();
+    expect(screen.getByText("Password is required.")).toBeInTheDocument();
+    expect(loginAction).not.toHaveBeenCalled();
+    unmount();
+
+    render(<SignupForm />);
+    await user.type(screen.getByLabelText("Display name"), "Alex");
+    await user.type(screen.getByLabelText("Email"), "alex@example.com");
+    await user.type(screen.getByLabelText("Password"), "StrongPass1!");
+    await user.type(screen.getByLabelText("Confirm password"), "Mismatch1!");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(screen.getByText("Passwords do not match.")).toBeInTheDocument();
+    expect(signupAction).not.toHaveBeenCalled();
+  });
 });

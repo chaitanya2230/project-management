@@ -21,14 +21,14 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
 
   return (
     <AuthCard
-      title="Create your TeamBoard account"
-      description="Your email stays private and is managed securely by Supabase Auth."
+      title="Create your account"
+      description="Start managing projects and collaborating with your team."
       footer={
         <>
           Already have an account?{" "}
           <Link
             href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login"}
-            className="font-medium text-[var(--primary)] hover:underline"
+            className="font-semibold text-violet-600 hover:text-violet-700 hover:underline dark:text-violet-400 dark:hover:text-violet-300"
           >
             Sign in
           </Link>

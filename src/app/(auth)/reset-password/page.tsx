@@ -27,7 +27,10 @@ export default async function ResetPasswordPage() {
       title="Set a new password"
       description="Choose a strong password for your TeamBoard account."
       footer={
-        <Link href="/dashboard" className="font-medium text-[var(--primary)] hover:underline">
+        <Link
+          href="/dashboard"
+          className="font-semibold text-violet-600 hover:text-violet-700 hover:underline dark:text-violet-400 dark:hover:text-violet-300"
+        >
           Cancel and return to dashboard
         </Link>
       }
