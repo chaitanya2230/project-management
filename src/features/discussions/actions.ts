@@ -83,11 +83,16 @@ async function sendMentionNotifications(params: {
   const { supabase, workspaceId, discussionId, body } = params;
   if (!body.includes("@")) return;
 
-  const { data: members } = await supabase
+  const { data: members, error: membersError } = await supabase
     .from("workspace_members")
     .select("user_id, profiles(display_name)")
     .eq("workspace_id", workspaceId)
     .limit(200);
+
+  if (membersError) {
+    console.error("[discussions] failed to load mention directory", { code: membersError.code });
+    return;
+  }
 
   const directory = (members ?? []).map((m) => {
     const profile = m.profiles as unknown as { display_name: string } | null;
@@ -97,10 +102,15 @@ async function sendMentionNotifications(params: {
   const mentionedIds = extractMentionedUserIds(body, directory);
   if (mentionedIds.length === 0) return;
 
-  await supabase.rpc("notify_discussion_mentions", {
+  const { error: notifyError } = await supabase.rpc("notify_discussion_mentions", {
     p_discussion_id: discussionId,
     p_mentioned_user_ids: mentionedIds,
   });
+  if (notifyError) {
+    console.error("[discussions] failed to send mention notifications", {
+      code: notifyError.code,
+    });
+  }
 }
 
 function revalidateDiscussionPaths(workspaceId: string, projectId: string, discussionId?: string) {
@@ -178,6 +188,10 @@ export async function setDiscussionListArchivedAction(
 
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role || !canCreateDiscussion(role)) return { status: "error", message: MESSAGES.forbidden };
+
+  const project = await getActiveProject(supabase, parsed.data.workspaceId, parsed.data.projectId);
+  if (!project) return { status: "error", message: MESSAGES.notFound };
+  if (project.status === "archived") return { status: "error", message: MESSAGES.archivedProject };
 
   const { data: updated, error } = await supabase
     .from("discussion_lists")
@@ -259,25 +273,36 @@ export async function createDiscussionAction(
   if (error || !created) return { status: "error", message: MESSAGES.generic };
 
   if (parsed.data.isPrivate && parsed.data.participantIds.length > 0) {
-    const { data: validMembers } = await supabase
+    const { data: validMembers, error: validMembersError } = await supabase
       .from("workspace_members")
       .select("user_id")
       .eq("workspace_id", parsed.data.workspaceId)
       .in("user_id", parsed.data.participantIds);
 
-    const uniqueTargets = Array.from(
-      new Set((validMembers ?? []).map((m) => m.user_id).filter((id) => id !== user.id)),
-    );
-
-    if (uniqueTargets.length > 0) {
-      await supabase.from("discussion_members").insert(
-        uniqueTargets.map((targetId) => ({
-          discussion_id: created.id,
-          workspace_id: parsed.data.workspaceId,
-          user_id: targetId,
-          added_by: user.id,
-        })),
+    if (validMembersError) {
+      console.error("[discussions] failed to validate private participants", {
+        code: validMembersError.code,
+      });
+    } else {
+      const uniqueTargets = Array.from(
+        new Set((validMembers ?? []).map((m) => m.user_id).filter((id) => id !== user.id)),
       );
+
+      if (uniqueTargets.length > 0) {
+        const { error: insertMembersError } = await supabase.from("discussion_members").insert(
+          uniqueTargets.map((targetId) => ({
+            discussion_id: created.id,
+            workspace_id: parsed.data.workspaceId,
+            user_id: targetId,
+            added_by: user.id,
+          })),
+        );
+        if (insertMembersError) {
+          console.error("[discussions] failed to add private participants", {
+            code: insertMembersError.code,
+          });
+        }
+      }
     }
   }
 
@@ -330,6 +355,10 @@ export async function updateDiscussionAction(
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role) return { status: "error", message: MESSAGES.forbidden };
 
+  const project = await getActiveProject(supabase, parsed.data.workspaceId, parsed.data.projectId);
+  if (!project) return { status: "error", message: MESSAGES.notFound };
+  if (project.status === "archived") return { status: "error", message: MESSAGES.archivedProject };
+
   const { data: existing } = await supabase
     .from("discussions")
     .select("id, author_id, is_private")
@@ -381,7 +410,7 @@ export async function updateDiscussionAction(
   }
 
   if (isAuthor && nextPrivate && parsed.data.participantIds) {
-    const { data: validMembers } = await supabase
+    const { data: validMembers, error: validMembersError } = await supabase
       .from("workspace_members")
       .select("user_id")
       .eq("workspace_id", parsed.data.workspaceId)
@@ -392,31 +421,60 @@ export async function updateDiscussionAction(
           : ["00000000-0000-4000-8000-000000000000"],
       );
 
+    if (validMembersError) {
+      console.error("[discussions] failed to validate participants on update", {
+        code: validMembersError.code,
+      });
+      return {
+        status: "error",
+        message: "Discussion details saved, but participant access could not be updated.",
+      };
+    }
+
     const desiredIds = new Set(
       (validMembers ?? []).map((m) => m.user_id).filter((id) => id !== user.id),
     );
 
-    const { data: currentMembers } = await supabase
+    const { data: currentMembers, error: currentMembersError } = await supabase
       .from("discussion_members")
       .select("user_id")
       .eq("workspace_id", parsed.data.workspaceId)
       .eq("discussion_id", parsed.data.discussionId);
+
+    if (currentMembersError) {
+      console.error("[discussions] failed to read current participants on update", {
+        code: currentMembersError.code,
+      });
+      return {
+        status: "error",
+        message: "Discussion details saved, but participant access could not be updated.",
+      };
+    }
 
     const currentIds = new Set((currentMembers ?? []).map((m) => m.user_id));
     const toAdd = Array.from(desiredIds).filter((id) => !currentIds.has(id));
     const toRemove = Array.from(currentIds).filter((id) => !desiredIds.has(id));
 
     if (toRemove.length > 0) {
-      await supabase
+      const { error: removeError } = await supabase
         .from("discussion_members")
         .delete()
         .eq("workspace_id", parsed.data.workspaceId)
         .eq("discussion_id", parsed.data.discussionId)
         .in("user_id", toRemove);
+      if (removeError) {
+        console.error("[discussions] failed to remove private participants", {
+          code: removeError.code,
+        });
+        return {
+          status: "error",
+          message: "Discussion details saved, but some participants could not be removed.",
+        };
+      }
     }
 
     if (toAdd.length > 0) {
-      await supabase.from("discussion_members").insert(
+      const { error: addError } = await supabase.from("discussion_members").insert(
         toAdd.map((targetId) => ({
           discussion_id: parsed.data.discussionId,
           workspace_id: parsed.data.workspaceId,
@@ -424,6 +482,13 @@ export async function updateDiscussionAction(
           added_by: user.id,
         })),
       );
+      if (addError) {
+        console.error("[discussions] failed to add private participants", { code: addError.code });
+        return {
+          status: "error",
+          message: "Discussion details saved, but some participants could not be added.",
+        };
+      }
     }
   }
 
@@ -457,6 +522,10 @@ export async function toggleDiscussionPinAction(
 
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role) return { status: "error", message: MESSAGES.forbidden };
+
+  const project = await getActiveProject(supabase, parsed.data.workspaceId, parsed.data.projectId);
+  if (!project) return { status: "error", message: MESSAGES.notFound };
+  if (project.status === "archived") return { status: "error", message: MESSAGES.archivedProject };
 
   const { data: existing } = await supabase
     .from("discussions")
@@ -522,6 +591,10 @@ export async function moveDiscussionListAction(
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role) return { status: "error", message: MESSAGES.forbidden };
 
+  const project = await getActiveProject(supabase, parsed.data.workspaceId, parsed.data.projectId);
+  if (!project) return { status: "error", message: MESSAGES.notFound };
+  if (project.status === "archived") return { status: "error", message: MESSAGES.archivedProject };
+
   const { data: existing } = await supabase
     .from("discussions")
     .select("id, author_id, is_private")
@@ -584,6 +657,10 @@ export async function deleteDiscussionAction(
 
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role) return { status: "error", message: MESSAGES.forbidden };
+
+  const project = await getActiveProject(supabase, parsed.data.workspaceId, parsed.data.projectId);
+  if (!project) return { status: "error", message: MESSAGES.notFound };
+  if (project.status === "archived") return { status: "error", message: MESSAGES.archivedProject };
 
   const { data: existing } = await supabase
     .from("discussions")
@@ -702,6 +779,10 @@ export async function updateDiscussionReplyAction(
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role) return { status: "error", message: MESSAGES.forbidden };
 
+  const project = await getActiveProject(supabase, parsed.data.workspaceId, parsed.data.projectId);
+  if (!project) return { status: "error", message: MESSAGES.notFound };
+  if (project.status === "archived") return { status: "error", message: MESSAGES.archivedProject };
+
   const { data: existing } = await supabase
     .from("discussion_replies")
     .select("id, author_id")
@@ -767,6 +848,10 @@ export async function deleteDiscussionReplyAction(
 
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role) return { status: "error", message: MESSAGES.forbidden };
+
+  const project = await getActiveProject(supabase, parsed.data.workspaceId, parsed.data.projectId);
+  if (!project) return { status: "error", message: MESSAGES.notFound };
+  if (project.status === "archived") return { status: "error", message: MESSAGES.archivedProject };
 
   const [replyRes, discRes] = await Promise.all([
     supabase

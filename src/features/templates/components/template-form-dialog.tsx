@@ -46,6 +46,10 @@ export function TemplateFormDialog({
   const router = useRouter();
   const [mode, setMode] = React.useState<"blank" | "from_project">(defaultMode);
   const [color, setColor] = React.useState<string>(PROJECT_COLOR_PRESETS[0]);
+  const [sourceProjectId, setSourceProjectId] = React.useState<string>(
+    defaultProjectId ?? projects[0]?.id ?? "",
+  );
+  const lastHandledTemplateIdRef = React.useRef<string | null>(null);
 
   const [blankState, blankAction, blankPending] = React.useActionState(
     createBlankTemplateAction,
@@ -57,17 +61,25 @@ export function TemplateFormDialog({
   );
 
   React.useEffect(() => {
+    if (!open) return;
     setMode(defaultMode);
-  }, [defaultMode, open]);
+    setSourceProjectId(defaultProjectId ?? projects[0]?.id ?? "");
+  }, [defaultMode, defaultProjectId, open, projects]);
 
   React.useEffect(() => {
+    if (!open) return;
     const activeState = mode === "blank" ? blankState : fromProjectState;
-    if (activeState.status === "success" && activeState.templateId) {
+    if (
+      activeState.status === "success" &&
+      activeState.templateId &&
+      activeState.templateId !== lastHandledTemplateIdRef.current
+    ) {
+      lastHandledTemplateIdRef.current = activeState.templateId;
       onOpenChange(false);
       router.push(`/workspaces/${workspaceId}/templates/${activeState.templateId}`);
       router.refresh();
     }
-  }, [blankState, fromProjectState, mode, onOpenChange, router, workspaceId]);
+  }, [blankState, fromProjectState, mode, onOpenChange, open, router, workspaceId]);
 
   const activeState = mode === "blank" ? blankState : fromProjectState;
   const isPending = blankPending || fromProjectPending;
@@ -139,7 +151,8 @@ export function TemplateFormDialog({
               <select
                 id="tpl-source-project"
                 name="projectId"
-                defaultValue={defaultProjectId ?? projects[0]?.id ?? ""}
+                value={sourceProjectId}
+                onChange={(e) => setSourceProjectId(e.target.value)}
                 disabled={isPending}
                 className={selectClass}
               >

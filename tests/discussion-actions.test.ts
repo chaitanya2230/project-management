@@ -3,6 +3,8 @@ import {
   createDiscussionAction,
   createDiscussionReplyAction,
   deleteDiscussionAction,
+  deleteDiscussionReplyAction,
+  setDiscussionListArchivedAction,
   updateDiscussionAction,
   updateDiscussionReplyAction,
 } from "@/features/discussions/actions";
@@ -80,6 +82,17 @@ describe("discussion server action authorization boundaries", () => {
           }),
         };
       }
+      if (table === "projects") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { status: "active" }, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
       if (table === "discussions") {
         return {
           select: () => ({
@@ -114,6 +127,17 @@ describe("discussion server action authorization boundaries", () => {
           select: () => ({
             eq: () => ({
               eq: () => ({ maybeSingle: async () => ({ data: { role: "admin" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "projects") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { status: "active" }, error: null }),
+              }),
             }),
           }),
         };
@@ -159,6 +183,17 @@ describe("discussion server action authorization boundaries", () => {
           select: () => ({
             eq: () => ({
               eq: () => ({ maybeSingle: async () => ({ data: { role: "admin" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "projects") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { status: "active" }, error: null }),
+              }),
             }),
           }),
         };
@@ -229,5 +264,167 @@ describe("discussion server action authorization boundaries", () => {
     );
     expect(res.status).toBe("error");
     expect(res.message).toMatch(/archived/i);
+  });
+
+  it("blocks editing, archiving lists, and mutating replies in an archived project", async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "owner" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "projects") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { status: "archived" }, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const listRes = await setDiscussionListArchivedAction(
+      { status: "idle" },
+      makeForm({
+        workspaceId: WS_ID,
+        projectId: PROJECT_ID,
+        listId: DISC_ID,
+        archived: "true",
+      }),
+    );
+    expect(listRes.status).toBe("error");
+    expect(listRes.message).toMatch(/archived/i);
+
+    const updDisc = await updateDiscussionAction(
+      { status: "idle" },
+      makeForm({
+        workspaceId: WS_ID,
+        projectId: PROJECT_ID,
+        discussionId: DISC_ID,
+        title: "Updated",
+        body: "Body",
+      }),
+    );
+    expect(updDisc.status).toBe("error");
+    expect(updDisc.message).toMatch(/archived/i);
+
+    const updReply = await updateDiscussionReplyAction(
+      { status: "idle" },
+      makeForm({
+        workspaceId: WS_ID,
+        projectId: PROJECT_ID,
+        discussionId: DISC_ID,
+        replyId: REPLY_ID,
+        body: "Edited",
+      }),
+    );
+    expect(updReply.status).toBe("error");
+    expect(updReply.message).toMatch(/archived/i);
+
+    const delReply = await deleteDiscussionReplyAction(
+      { status: "idle" },
+      makeForm({
+        workspaceId: WS_ID,
+        projectId: PROJECT_ID,
+        discussionId: DISC_ID,
+        replyId: REPLY_ID,
+      }),
+    );
+    expect(delReply.status).toBe("error");
+    expect(delReply.message).toMatch(/archived/i);
+  });
+
+  it("surfaces errors when syncing private discussion participants fails", async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: (cols: string) => {
+            if (cols === "role") {
+              return {
+                eq: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({ data: { role: "owner" }, error: null }),
+                  }),
+                }),
+              };
+            }
+            return {
+              eq: () => ({
+                in: async () => ({ data: [{ user_id: OTHER_USER_ID }], error: null }),
+              }),
+            };
+          },
+        };
+      }
+      if (table === "projects") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { status: "active" }, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "discussions") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: { id: DISC_ID, author_id: USER_ID, is_private: true },
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+          update: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => ({
+                  select: async () => ({ data: [{ id: DISC_ID }], error: null }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "discussion_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: async () => ({ data: [], error: null }),
+            }),
+          }),
+          insert: async () => ({ error: { code: "42501", message: "denied" } }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const fd = makeForm({
+      workspaceId: WS_ID,
+      projectId: PROJECT_ID,
+      discussionId: DISC_ID,
+      title: "Private",
+      body: "Secret",
+      isPrivate: "true",
+    });
+    fd.append("participantIds", OTHER_USER_ID);
+
+    const res = await updateDiscussionAction({ status: "idle" }, fd);
+    expect(res.status).toBe("error");
+    expect(res.message).toMatch(/participants could not be added/i);
   });
 });

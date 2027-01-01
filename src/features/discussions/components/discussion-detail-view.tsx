@@ -88,7 +88,14 @@ export function DiscussionDetailView({
   members,
 }: DiscussionDetailViewProps) {
   const router = useRouter();
-  const { discussion, replies, participantIds, participants } = detail;
+  const {
+    discussion,
+    replies,
+    participantIds,
+    participants,
+    participantsLoadFailed = false,
+    repliesLoadFailed = false,
+  } = detail;
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -98,6 +105,14 @@ export function DiscussionDetailView({
 
   const [editPrivate, setEditPrivate] = React.useState(discussion.isPrivate);
   const [editParticipants, setEditParticipants] = React.useState<string[]>(participantIds);
+  const [moveListKey, setMoveListKey] = React.useState(0);
+
+  React.useEffect(() => {
+    if (editOpen) {
+      setEditPrivate(discussion.isPrivate);
+      setEditParticipants(participantIds);
+    }
+  }, [discussion.isPrivate, editOpen, participantIds]);
 
   const [editState, editAction, editPending] = React.useActionState(
     updateDiscussionAction,
@@ -159,6 +174,8 @@ export function DiscussionDetailView({
   React.useEffect(() => {
     if (pinState.status === "success" || moveState.status === "success") {
       router.refresh();
+    } else if (moveState.status === "error") {
+      setMoveListKey((k) => k + 1);
     }
   }, [moveState.status, pinState.status, router]);
 
@@ -267,6 +284,7 @@ export function DiscussionDetailView({
                     <input type="hidden" name="projectId" value={projectId} />
                     <input type="hidden" name="discussionId" value={discussion.id} />
                     <select
+                      key={`${discussion.listId ?? "general"}-${moveListKey}`}
                       name="listId"
                       aria-label="Move discussion to list"
                       defaultValue={discussion.listId ?? ""}
@@ -312,14 +330,24 @@ export function DiscussionDetailView({
           </div>
 
           {discussion.isPrivate ? (
-            <div className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
-              Visible only to{" "}
-              <strong className="text-[var(--foreground)]">{discussion.authorName}</strong>
-              {participants.length > 0
-                ? `, ${participants.map((p) => p.displayName).join(", ")}`
-                : " (no other members added)"}
-              .
-            </div>
+            participantsLoadFailed ? (
+              <Alert variant="destructive" role="alert">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Could not load the private participant list. Privacy and participant settings are
+                  temporarily locked to avoid overwriting access.
+                </span>
+              </Alert>
+            ) : (
+              <div className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
+                Visible only to{" "}
+                <strong className="text-[var(--foreground)]">{discussion.authorName}</strong>
+                {participants.length > 0
+                  ? `, ${participants.map((p) => p.displayName).join(", ")}`
+                  : " (no other members added)"}
+                .
+              </div>
+            )
           ) : null}
         </CardHeader>
         <CardContent className="border-t border-[var(--border)] pt-5">
@@ -333,7 +361,12 @@ export function DiscussionDetailView({
           Replies ({replies.length})
         </h2>
 
-        {replies.length === 0 ? (
+        {repliesLoadFailed ? (
+          <Alert variant="destructive" role="alert">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Could not load replies right now. Please refresh the page.</span>
+          </Alert>
+        ) : replies.length === 0 ? (
           <p className="rounded-md border border-dashed border-[var(--border)] bg-[var(--surface)] p-6 text-center text-sm text-[var(--muted-foreground)]">
             No replies yet. Start the conversation below.
           </p>
@@ -496,7 +529,7 @@ export function DiscussionDetailView({
             <input type="hidden" name="workspaceId" value={workspaceId} />
             <input type="hidden" name="projectId" value={projectId} />
             <input type="hidden" name="discussionId" value={discussion.id} />
-            {isAuthor ? (
+            {isAuthor && !participantsLoadFailed ? (
               <>
                 <input type="hidden" name="isPrivate" value={editPrivate ? "true" : "false"} />
                 {editParticipants.map((id) => (
@@ -556,7 +589,7 @@ export function DiscussionDetailView({
               />
             </div>
 
-            {isAuthor ? (
+            {isAuthor && !participantsLoadFailed ? (
               <>
                 <label className="inline-flex items-center gap-2 text-sm text-[var(--foreground)]">
                   <input
@@ -588,6 +621,10 @@ export function DiscussionDetailView({
                   </div>
                 ) : null}
               </>
+            ) : isAuthor ? (
+              <p className="text-xs text-[var(--muted-foreground)]">
+                Privacy and participants are locked until the participant list finishes loading.
+              </p>
             ) : null}
 
             <DialogFooter>

@@ -92,7 +92,12 @@ export async function listWorkspaceTemplates(workspaceId: string): Promise<Proje
     .order("updated_at", { ascending: false })
     .limit(200);
 
-  if (error || !data) return [];
+  if (error || !data) {
+    if (error) {
+      console.error("[templates] failed to list templates", { code: error.code });
+    }
+    return [];
+  }
   return (data as unknown as RawTemplateRow[]).map(mapTemplateRow);
 }
 
@@ -118,9 +123,18 @@ export async function getWorkspaceTemplate(
     .eq("id", templateId)
     .maybeSingle();
 
-  if (error || !data) return null;
+  if (error || !data) {
+    if (error) {
+      console.error("[templates] failed to load template", { code: error.code });
+    }
+    return null;
+  }
   return mapTemplateRow(data as unknown as RawTemplateRow);
 }
+
+export type SnapshotProjectResult =
+  | { ok: true; payload: TemplatePayload; color: string | null }
+  | { ok: false; reason: "not_found" | "query_failed" };
 
 /**
  * Captures the reusable structural snapshot of an existing project.
@@ -134,14 +148,14 @@ export async function snapshotProjectStructure(params: {
   includeDates: boolean;
   includeMilestones: boolean;
   includeDependencies: boolean;
-}): Promise<{ payload: TemplatePayload; color: string | null } | null> {
+}): Promise<SnapshotProjectResult> {
   const { workspaceId, projectId } = params;
   if (!uuidSchema.safeParse(workspaceId).success || !uuidSchema.safeParse(projectId).success) {
-    return null;
+    return { ok: false, reason: "not_found" };
   }
 
   const supabase = await createServerSupabaseClient();
-  if (!supabase) return null;
+  if (!supabase) return { ok: false, reason: "query_failed" };
 
   const [projectRes, listsRes, milestonesRes, tasksRes, depsRes, membersRes] = await Promise.all([
     supabase
@@ -192,7 +206,22 @@ export async function snapshotProjectStructure(params: {
       : Promise.resolve({ data: [], error: null }),
   ]);
 
-  if (projectRes.error || !projectRes.data) return null;
+  if (projectRes.error) {
+    console.error("[templates] snapshot project query failed", { code: projectRes.error.code });
+    return { ok: false, reason: "query_failed" };
+  }
+  if (!projectRes.data) return { ok: false, reason: "not_found" };
+
+  const subError =
+    listsRes.error ??
+    milestonesRes.error ??
+    tasksRes.error ??
+    depsRes.error ??
+    membersRes.error;
+  if (subError) {
+    console.error("[templates] snapshot sub-query failed", { code: subError.code });
+    return { ok: false, reason: "query_failed" };
+  }
 
   const validMemberIds = new Set((membersRes.data ?? []).map((m) => m.user_id));
 
@@ -266,6 +295,7 @@ export async function snapshotProjectStructure(params: {
     : { tasks: true, kanban: true, calendar: true, discussions: true };
 
   return {
+    ok: true,
     color: projectRes.data.color ?? null,
     payload: {
       version: 1,

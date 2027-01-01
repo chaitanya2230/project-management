@@ -39,6 +39,31 @@ function makeShortKey(prefix: string): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function wouldCreateDependencyCycle(
+  dependencies: TemplateDependency[],
+  predecessorKey: string,
+  successorKey: string,
+): boolean {
+  const adjacency = new Map<string, string[]>();
+  for (const d of dependencies) {
+    const list = adjacency.get(d.predecessorKey) ?? [];
+    list.push(d.successorKey);
+    adjacency.set(d.predecessorKey, list);
+  }
+  const visited = new Set<string>();
+  const stack = [successorKey];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    if (current === predecessorKey) return true;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    for (const next of adjacency.get(current) ?? []) {
+      stack.push(next);
+    }
+  }
+  return false;
+}
+
 export function TemplateStructureEditor({
   workspaceId,
   template,
@@ -79,6 +104,10 @@ export function TemplateStructureEditor({
 
   const [newDepPred, setNewDepPred] = React.useState("");
   const [newDepSucc, setNewDepSucc] = React.useState("");
+  const [listError, setListError] = React.useState<string | null>(null);
+  const [taskError, setTaskError] = React.useState<string | null>(null);
+  const [milestoneError, setMilestoneError] = React.useState<string | null>(null);
+  const [dependencyError, setDependencyError] = React.useState<string | null>(null);
 
   const payloadJson = React.useMemo(() => {
     const payload: TemplatePayload = {
@@ -95,7 +124,11 @@ export function TemplateStructureEditor({
 
   const handleAddList = () => {
     const trimmed = newListName.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setListError("Enter a task list name before adding.");
+      return;
+    }
+    setListError(null);
     setTaskLists((prev) => [
       ...prev,
       {
@@ -111,12 +144,20 @@ export function TemplateStructureEditor({
   const handleRemoveList = (key: string) => {
     setTaskLists((prev) => prev.filter((l) => l.key !== key));
     setTasks((prev) => prev.map((t) => (t.listKey === key ? { ...t, listKey: null } : t)));
+    if (newTaskListKey === key) setNewTaskListKey("");
   };
 
   const handleAddTask = () => {
     const trimmed = newTaskTitle.trim();
-    if (!trimmed) return;
-    if (newTaskStartDate && newTaskDueDate && newTaskStartDate > newTaskDueDate) return;
+    if (!trimmed) {
+      setTaskError("Enter a task title before adding.");
+      return;
+    }
+    if (newTaskStartDate && newTaskDueDate && newTaskStartDate > newTaskDueDate) {
+      setTaskError("Start date cannot be after due date.");
+      return;
+    }
+    setTaskError(null);
     setTasks((prev) => [
       ...prev,
       {
@@ -148,11 +189,18 @@ export function TemplateStructureEditor({
     setDependencies((prev) =>
       prev.filter((d) => d.predecessorKey !== key && d.successorKey !== key),
     );
+    if (newTaskParentKey === key) setNewTaskParentKey("");
+    if (newDepPred === key) setNewDepPred("");
+    if (newDepSucc === key) setNewDepSucc("");
   };
 
   const handleAddMilestone = () => {
     const trimmed = newMilestoneTitle.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setMilestoneError("Enter a milestone title before adding.");
+      return;
+    }
+    setMilestoneError(null);
     setMilestones((prev) => [
       ...prev,
       {
@@ -167,11 +215,26 @@ export function TemplateStructureEditor({
   };
 
   const handleAddDependency = () => {
-    if (!newDepPred || !newDepSucc || newDepPred === newDepSucc) return;
+    if (!newDepPred || !newDepSucc) {
+      setDependencyError("Choose both a predecessor and a successor task.");
+      return;
+    }
+    if (newDepPred === newDepSucc) {
+      setDependencyError("A task cannot depend on itself.");
+      return;
+    }
     const exists = dependencies.some(
       (d) => d.predecessorKey === newDepPred && d.successorKey === newDepSucc,
     );
-    if (exists) return;
+    if (exists) {
+      setDependencyError("That dependency link already exists.");
+      return;
+    }
+    if (wouldCreateDependencyCycle(dependencies, newDepPred, newDepSucc)) {
+      setDependencyError("Circular dependencies are not allowed.");
+      return;
+    }
+    setDependencyError(null);
     setDependencies((prev) => [...prev, { predecessorKey: newDepPred, successorKey: newDepSucc }]);
     setNewDepPred("");
     setNewDepSucc("");
@@ -322,7 +385,10 @@ export function TemplateStructureEditor({
               aria-label="New task list name"
               placeholder="e.g. Discovery & Planning"
               value={newListName}
-              onChange={(e) => setNewListName(e.target.value)}
+              onChange={(e) => {
+                setNewListName(e.target.value);
+                if (listError) setListError(null);
+              }}
               maxLength={100}
             />
             <Button type="button" variant="outline" size="sm" onClick={handleAddList}>
@@ -330,6 +396,11 @@ export function TemplateStructureEditor({
               Add list
             </Button>
           </div>
+          {listError ? (
+            <p role="alert" className="text-xs text-[var(--destructive)]">
+              {listError}
+            </p>
+          ) : null}
           {taskLists.length > 0 ? (
             <ul className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
               {taskLists.map((list) => (
@@ -476,6 +547,11 @@ export function TemplateStructureEditor({
                 Add task
               </Button>
             </div>
+            {taskError ? (
+              <p role="alert" className="text-xs text-[var(--destructive)] sm:col-span-6">
+                {taskError}
+              </p>
+            ) : null}
           </div>
 
           {tasks.length > 0 ? (
@@ -540,6 +616,11 @@ export function TemplateStructureEditor({
                 Add milestone
               </Button>
             </div>
+            {milestoneError ? (
+              <p role="alert" className="text-xs text-[var(--destructive)]">
+                {milestoneError}
+              </p>
+            ) : null}
             {milestones.length > 0 ? (
               <ul className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
                 {milestones.map((m) => (
@@ -606,6 +687,11 @@ export function TemplateStructureEditor({
                 Link
               </Button>
             </div>
+            {dependencyError ? (
+              <p role="alert" className="text-xs text-[var(--destructive)]">
+                {dependencyError}
+              </p>
+            ) : null}
             {dependencies.length > 0 ? (
               <ul className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
                 {dependencies.map((d, idx) => (

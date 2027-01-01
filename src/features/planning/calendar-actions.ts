@@ -163,27 +163,48 @@ export async function createCalendarEventAction(
 
   if (error || !created) return { status: "error", message: MESSAGES.generic };
 
+  let participantWarning = false;
   if (parsed.data.participantIds.length > 0) {
-    const { data: validMembers } = await supabase
+    const { data: validMembers, error: validMembersError } = await supabase
       .from("workspace_members")
       .select("user_id")
       .eq("workspace_id", parsed.data.workspaceId)
       .in("user_id", parsed.data.participantIds);
 
-    const uniqueIds = Array.from(new Set((validMembers ?? []).map((m) => m.user_id)));
-    if (uniqueIds.length > 0) {
-      await supabase.from("calendar_event_participants").insert(
-        uniqueIds.map((uid) => ({
-          event_id: created.id,
-          workspace_id: parsed.data.workspaceId,
-          user_id: uid,
-        })),
-      );
+    if (validMembersError) {
+      console.error("[calendar] failed to validate event participants", {
+        code: validMembersError.code,
+      });
+      participantWarning = true;
+    } else {
+      const uniqueIds = Array.from(new Set((validMembers ?? []).map((m) => m.user_id)));
+      if (uniqueIds.length > 0) {
+        const { error: partInsertError } = await supabase
+          .from("calendar_event_participants")
+          .insert(
+            uniqueIds.map((uid) => ({
+              event_id: created.id,
+              workspace_id: parsed.data.workspaceId,
+              user_id: uid,
+            })),
+          );
+        if (partInsertError) {
+          console.error("[calendar] failed to insert event participants", {
+            code: partInsertError.code,
+          });
+          participantWarning = true;
+        }
+      }
     }
   }
 
   revalidateCalendarViews(parsed.data.workspaceId, parsed.data.projectId);
-  return { status: "success", message: "Event created." };
+  return {
+    status: "success",
+    message: participantWarning
+      ? "Event created, but participants could not be saved. Edit the event to retry."
+      : "Event created.",
+  };
 }
 
 export async function updateCalendarEventAction(
@@ -272,7 +293,7 @@ export async function updateCalendarEventAction(
   }
 
   // Sync participants against verified workspace members
-  const { data: validMembers } = await supabase
+  const { data: validMembers, error: validMembersError } = await supabase
     .from("workspace_members")
     .select("user_id")
     .eq("workspace_id", parsed.data.workspaceId)
@@ -282,34 +303,66 @@ export async function updateCalendarEventAction(
         ? parsed.data.participantIds
         : ["00000000-0000-4000-8000-000000000000"],
     );
+  if (validMembersError) {
+    console.error("[calendar] failed to validate participants on update", {
+      code: validMembersError.code,
+    });
+    return {
+      status: "error",
+      message: "Event details saved, but participants could not be updated.",
+    };
+  }
   const desiredIds = new Set((validMembers ?? []).map((m) => m.user_id));
 
-  const { data: currentParts } = await supabase
+  const { data: currentParts, error: currentPartsError } = await supabase
     .from("calendar_event_participants")
     .select("user_id")
     .eq("workspace_id", parsed.data.workspaceId)
     .eq("event_id", parsed.data.eventId);
+  if (currentPartsError) {
+    console.error("[calendar] failed to read current participants on update", {
+      code: currentPartsError.code,
+    });
+    return {
+      status: "error",
+      message: "Event details saved, but participants could not be updated.",
+    };
+  }
 
   const currentIds = new Set((currentParts ?? []).map((p) => p.user_id));
   const toRemove = Array.from(currentIds).filter((id) => !desiredIds.has(id));
   const toAdd = Array.from(desiredIds).filter((id) => !currentIds.has(id));
 
   if (toRemove.length > 0) {
-    await supabase
+    const { error: removeError } = await supabase
       .from("calendar_event_participants")
       .delete()
       .eq("workspace_id", parsed.data.workspaceId)
       .eq("event_id", parsed.data.eventId)
       .in("user_id", toRemove);
+    if (removeError) {
+      console.error("[calendar] failed to remove event participants", { code: removeError.code });
+      return {
+        status: "error",
+        message: "Event details saved, but some participants could not be removed.",
+      };
+    }
   }
   if (toAdd.length > 0) {
-    await supabase.from("calendar_event_participants").insert(
+    const { error: addError } = await supabase.from("calendar_event_participants").insert(
       toAdd.map((uid) => ({
         event_id: parsed.data.eventId,
         workspace_id: parsed.data.workspaceId,
         user_id: uid,
       })),
     );
+    if (addError) {
+      console.error("[calendar] failed to add event participants", { code: addError.code });
+      return {
+        status: "error",
+        message: "Event details saved, but some participants could not be added.",
+      };
+    }
   }
 
   revalidateCalendarViews(parsed.data.workspaceId, parsed.data.projectId);
@@ -423,14 +476,16 @@ export async function rescheduleCalendarItemAction(input: {
         ? parsed.data.targetDate
         : task.start_date;
 
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("tasks")
       .update({ start_date: nextStart, due_date: parsed.data.targetDate })
       .eq("workspace_id", parsed.data.workspaceId)
       .eq("project_id", parsed.data.projectId)
-      .eq("id", parsed.data.itemId);
+      .eq("id", parsed.data.itemId)
+      .select("id");
 
     if (error) return { ok: false, error: MESSAGES.generic };
+    if (!updated || updated.length === 0) return { ok: false, error: MESSAGES.forbidden };
     revalidateCalendarViews(parsed.data.workspaceId, parsed.data.projectId);
     return { ok: true, previousDate: task.due_date };
   }
@@ -446,14 +501,16 @@ export async function rescheduleCalendarItemAction(input: {
       .maybeSingle();
 
     if (!ms) return { ok: false, error: MESSAGES.notFound };
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("milestones")
       .update({ due_date: parsed.data.targetDate })
       .eq("workspace_id", parsed.data.workspaceId)
       .eq("project_id", parsed.data.projectId)
-      .eq("id", parsed.data.itemId);
+      .eq("id", parsed.data.itemId)
+      .select("id");
 
     if (error) return { ok: false, error: MESSAGES.generic };
+    if (!updated || updated.length === 0) return { ok: false, error: MESSAGES.forbidden };
     revalidateCalendarViews(parsed.data.workspaceId, parsed.data.projectId);
     return { ok: true, previousDate: ms.due_date };
   }
@@ -501,7 +558,7 @@ export async function rescheduleCalendarItemAction(input: {
     }
   }
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("calendar_events")
     .update({
       start_date: shifted.startDate,
@@ -511,9 +568,11 @@ export async function rescheduleCalendarItemAction(input: {
     })
     .eq("workspace_id", parsed.data.workspaceId)
     .eq("project_id", parsed.data.projectId)
-    .eq("id", parsed.data.itemId);
+    .eq("id", parsed.data.itemId)
+    .select("id");
 
   if (error) return { ok: false, error: MESSAGES.generic };
+  if (!updated || updated.length === 0) return { ok: false, error: MESSAGES.forbidden };
   revalidateCalendarViews(parsed.data.workspaceId, parsed.data.projectId);
   return { ok: true, previousDate: ev.start_date };
 }
