@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, Loader2, Plus, X } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, LayoutTemplate, Loader2, Plus, X } from "lucide-react";
 import { createProjectAction, type ProjectFormState } from "@/features/projects/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,10 +22,18 @@ export function CreateProjectForm({ workspaceId }: CreateProjectFormProps) {
 
   if (!open) {
     return (
-      <Button type="button" size="sm" onClick={() => setOpen(true)}>
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        New project
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" onClick={() => setOpen(true)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New project (From scratch)
+        </Button>
+        <Button asChild type="button" variant="outline" size="sm">
+          <Link href={`/workspaces/${workspaceId}/templates`}>
+            <LayoutTemplate className="h-4 w-4" aria-hidden="true" />
+            From template
+          </Link>
+        </Button>
+      </div>
     );
   }
 
@@ -34,7 +43,14 @@ export function CreateProjectForm({ workspaceId }: CreateProjectFormProps) {
         <div>
           <CardTitle className="text-base">Create project</CardTitle>
           <CardDescription>
-            Visible to all members of this workspace. Tasks will connect in Phase 5.
+            Visible to all members of this workspace. Or{" "}
+            <Link
+              href={`/workspaces/${workspaceId}/templates`}
+              className="font-medium text-[var(--primary)] hover:underline"
+            >
+              create from a template
+            </Link>
+            .
           </CardDescription>
         </div>
         <Button

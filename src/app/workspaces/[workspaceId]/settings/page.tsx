@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Settings } from "lucide-react";
+import { LayoutTemplate, Settings } from "lucide-react";
 import { RoleBadge } from "@/components/shared/role-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,6 +59,24 @@ export default async function WorkspaceSettingsPage({ params }: WorkspaceSetting
             slug={ctx.workspace.slug}
             canEdit={canEdit}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <LayoutTemplate className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+            Manage System — Project Templates
+          </CardTitle>
+          <CardDescription>
+            Create, duplicate, preview, archive, and manage reusable project blueprints for this
+            workspace.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/workspaces/${workspaceId}/templates`}>Open project templates</Link>
+          </Button>
         </CardContent>
       </Card>
 

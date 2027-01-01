@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FolderKanban } from "lucide-react";
+import { ArrowLeft, FolderKanban, LayoutTemplate } from "lucide-react";
 import { ProjectDetailControls } from "@/features/projects/components/project-detail-controls";
+import { ProjectSubNav } from "@/features/projects/components/project-sub-nav";
 import { getWorkspaceProject } from "@/features/projects/queries";
 import { CreateTaskForm } from "@/features/tasks/components/create-task-form";
 import { TaskFilters } from "@/features/tasks/components/task-filters";
@@ -85,10 +86,28 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
             </p>
           </div>
         </div>
-        <Badge variant={project.status === "active" ? "secondary" : "outline"}>
-          {project.status === "active" ? "Active" : "Archived"}
-        </Badge>
+        <div className="flex items-center gap-2">
+          {canCreateTask(ctx.workspace.role) ? (
+            <Button asChild variant="outline" size="sm">
+              <Link
+                href={`/workspaces/${workspaceId}/templates?create=1&mode=from_project&projectId=${project.id}`}
+              >
+                <LayoutTemplate className="h-3.5 w-3.5" aria-hidden="true" />
+                Save as template
+              </Link>
+            </Button>
+          ) : null}
+          <Badge variant={project.status === "active" ? "secondary" : "outline"}>
+            {project.status === "active" ? "Active" : "Archived"}
+          </Badge>
+        </div>
       </div>
+
+      <ProjectSubNav
+        workspaceId={workspaceId}
+        projectId={project.id}
+        active={filters.view === "board" ? "board" : "overview"}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card>

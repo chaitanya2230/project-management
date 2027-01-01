@@ -49,6 +49,18 @@ export async function createMilestoneAction(
     return { status: "error", message: "You do not have permission to create milestones." };
   }
 
+  const { data: project } = await supabase
+    .from("projects")
+    .select("status")
+    .eq("id", parsed.data.projectId)
+    .eq("workspace_id", parsed.data.workspaceId)
+    .maybeSingle();
+
+  if (!project) return { status: "error", message: "Project not found." };
+  if (project.status === "archived") {
+    return { status: "error", message: "This project is archived and read-only." };
+  }
+
   const { error } = await supabase.from("milestones").insert({
     workspace_id: parsed.data.workspaceId,
     project_id: parsed.data.projectId,
@@ -61,6 +73,7 @@ export async function createMilestoneAction(
   if (error) return { status: "error", message: "Could not create milestone." };
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
+  revalidatePath(`/workspaces/${parsed.data.workspaceId}/projects/${parsed.data.projectId}/calendar`);
   return { status: "success", message: "Milestone created." };
 }
 
@@ -188,6 +201,18 @@ export async function addDependencyAction(
     return { status: "error", message: "You do not have permission to add dependencies." };
   }
 
+  const { data: project } = await supabase
+    .from("projects")
+    .select("status")
+    .eq("id", parsed.data.projectId)
+    .eq("workspace_id", parsed.data.workspaceId)
+    .maybeSingle();
+
+  if (!project) return { status: "error", message: "Project not found." };
+  if (project.status === "archived") {
+    return { status: "error", message: "This project is archived and read-only." };
+  }
+
   const { error } = await supabase.from("task_dependencies").insert({
     workspace_id: parsed.data.workspaceId,
     project_id: parsed.data.projectId,
@@ -242,13 +267,17 @@ export async function removeDependencyAction(
     .delete()
     .eq("id", parsed.data.dependencyId)
     .eq("workspace_id", parsed.data.workspaceId)
-    .select("id");
+    .select("id, project_id");
 
   if (error) return { status: "error", message: "Could not remove dependency." };
   if (!deleted || deleted.length === 0) {
     return { status: "error", message: "Dependency not found or permission denied." };
   }
 
+  const deletedProjectId = deleted[0]?.project_id;
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
+  if (deletedProjectId) {
+    revalidatePath(`/workspaces/${parsed.data.workspaceId}/projects/${deletedProjectId}`);
+  }
   return { status: "success", message: "Dependency removed." };
 }

@@ -21,7 +21,8 @@ Original multi-user project and team management web application (*TeamBoard* is 
 - **Phase 7:** Advanced planning implemented locally (calendar, milestones, subtasks, finish-to-start dependencies with cycle prevention).
 - **Phase 8:** Productivity & reporting implemented locally (time tracking, real-DB progress/workload reports, formula-injection-safe CSV export, workspace-scoped templates, personal saved views).
 - **Phases 9–10:** Disabled-by-default AI boundary (`src/features/ai/provider.ts`), GitHub Actions CI (`.github/workflows/ci.yml`), and QA/release runbook ([docs/QA_AND_RELEASE_RUNBOOK.md](docs/QA_AND_RELEASE_RUNBOOK.md)).
-- **Next:** Follow [docs/QA_AND_RELEASE_RUNBOOK.md](docs/QA_AND_RELEASE_RUNBOOK.md) — install under Node.js 22+, run `typecheck`/`lint`/`test`/`build`, apply Migrations `000001`–`000008` in order with approval, and run the multi-account RLS matrix.
+- **Milestones 1–3 Extensions:** **Project Templates** (`000009`), **Project Discussions** (`000010`), and **Project Calendar** (`000011`) — see [docs/MODULES_TEMPLATES_DISCUSSIONS_CALENDAR.md](docs/MODULES_TEMPLATES_DISCUSSIONS_CALENDAR.md).
+- **Next:** Use **Node 22 LTS** (matching CI), run `typecheck`/`lint`/`test`/`build`, verify live multi-account RLS across Migrations `000001`–`000011`, and follow the deployment checklist.
 
 See [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md) and [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for current audit status and Phases 0–10.
 

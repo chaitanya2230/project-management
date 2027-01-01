@@ -122,3 +122,118 @@ export function canDeleteTask(params: {
   }
   return false;
 }
+
+export type TemplateVisibility = "private" | "workspace";
+
+export function canCreateTemplate(role: WorkspaceRole): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
+
+export function canEditTemplate(params: {
+  actorRole: WorkspaceRole;
+  actorUserId: string;
+  templateCreatedBy: string | null;
+  visibility: TemplateVisibility;
+}): boolean {
+  const { actorRole, actorUserId, templateCreatedBy, visibility } = params;
+  if (actorRole === "viewer") return false;
+  if (templateCreatedBy !== null && templateCreatedBy === actorUserId) return true;
+  if (visibility === "workspace" && (actorRole === "owner" || actorRole === "admin")) return true;
+  return false;
+}
+
+export function canDeleteTemplate(params: {
+  actorRole: WorkspaceRole;
+  actorUserId: string;
+  templateCreatedBy: string | null;
+  visibility: TemplateVisibility;
+}): boolean {
+  return canEditTemplate(params);
+}
+
+export function canUseTemplate(params: {
+  actorRole: WorkspaceRole;
+  actorUserId: string;
+  templateCreatedBy: string | null;
+  visibility: TemplateVisibility;
+  isArchived: boolean;
+}): boolean {
+  const { actorRole, actorUserId, templateCreatedBy, visibility, isArchived } = params;
+  if (isArchived || actorRole === "viewer") return false;
+  if (visibility === "workspace") return true;
+  return templateCreatedBy !== null && templateCreatedBy === actorUserId;
+}
+
+export function canCreateDiscussion(role: WorkspaceRole): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
+
+export function canEditDiscussion(params: {
+  actorRole: WorkspaceRole;
+  actorUserId: string;
+  authorId: string | null;
+  isPrivate: boolean;
+}): boolean {
+  const { actorRole, actorUserId, authorId, isPrivate } = params;
+  if (actorRole === "viewer") return false;
+  if (authorId !== null && authorId === actorUserId) return true;
+  if (!isPrivate && (actorRole === "owner" || actorRole === "admin")) return true;
+  return false;
+}
+
+export function canDeleteDiscussion(params: {
+  actorRole: WorkspaceRole;
+  actorUserId: string;
+  authorId: string | null;
+  isPrivate: boolean;
+}): boolean {
+  return canEditDiscussion(params);
+}
+
+export function canReplyDiscussion(role: WorkspaceRole): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
+
+export function canEditDiscussionReply(params: {
+  actorRole: WorkspaceRole;
+  actorUserId: string;
+  authorId: string | null;
+}): boolean {
+  const { actorRole, actorUserId, authorId } = params;
+  if (actorRole === "viewer") return false;
+  return authorId !== null && authorId === actorUserId;
+}
+
+export function canDeleteDiscussionReply(params: {
+  actorRole: WorkspaceRole;
+  actorUserId: string;
+  authorId: string | null;
+  discussionIsPrivate: boolean;
+}): boolean {
+  const { actorRole, actorUserId, authorId, discussionIsPrivate } = params;
+  if (actorRole === "viewer") return false;
+  if (authorId !== null && authorId === actorUserId) return true;
+  if (!discussionIsPrivate && (actorRole === "owner" || actorRole === "admin")) return true;
+  return false;
+}
+
+export function canCreateCalendarEvent(role: WorkspaceRole): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
+
+export function canManageCalendarEvent(params: {
+  actorRole: WorkspaceRole;
+  actorUserId: string;
+  eventCreatedBy: string | null;
+}): boolean {
+  const { actorRole, actorUserId, eventCreatedBy } = params;
+  if (actorRole === "owner" || actorRole === "admin") return true;
+  if (actorRole === "member") {
+    return eventCreatedBy !== null && eventCreatedBy === actorUserId;
+  }
+  return false;
+}
+
+export function canEditMilestone(role: WorkspaceRole): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
