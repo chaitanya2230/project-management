@@ -1,51 +1,48 @@
 import { Activity } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
+import { UserAvatar } from "@/components/shared/task-indicators";
 import type { ActivityFeedItem } from "@/features/collaboration/queries";
+import { describeActivity } from "@/features/collaboration/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-function describeActivity(item: ActivityFeedItem): string {
-  const title = typeof item.metadata.title === "string" ? item.metadata.title : null;
-  const taskTitle = typeof item.metadata.task_title === "string" ? item.metadata.task_title : null;
-  switch (item.action) {
-    case "task.created":
-      return `created task${title ? ` “${title}”` : ""}`;
-    case "task.status_changed": {
-      const to = typeof item.metadata.to === "string" ? item.metadata.to : "";
-      return `moved task${title ? ` “${title}”` : ""}${to ? ` to ${to.replace("_", " ")}` : ""}`;
-    }
-    case "comment.created":
-      return `commented on${taskTitle ? ` “${taskTitle}”` : " a task"}`;
-    default:
-      return item.action.replace(".", " ");
-  }
-}
 
 export function ActivityFeedPanel({ items }: { items: ActivityFeedItem[] }) {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+      <CardHeader className="border-b border-[var(--border)] pb-4">
+        <CardTitle className="flex items-center gap-2 text-sm">
           <Activity className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
-          Workspace Activity
+          Workspace timeline
         </CardTitle>
         <CardDescription>
           Append-only audit trail generated automatically by database triggers.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-5">
         {items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-[var(--muted-foreground)]">
-            No recent activity recorded yet.
-          </p>
+          <EmptyState
+            compact
+            icon={<Activity className="h-4 w-4" aria-hidden="true" />}
+            title="No recent activity recorded yet"
+            description="Events will appear here as teammates create tasks, change statuses, and comment."
+          />
         ) : (
-          <ul className="divide-y divide-[var(--border)]">
+          <ul className="relative space-y-4 before:absolute before:top-2 before:bottom-2 before:left-[13px] before:w-px before:bg-[var(--border)]">
             {items.map((item) => (
-              <li key={item.id} className="flex flex-col gap-0.5 py-3">
-                <p className="text-sm text-[var(--foreground)]">
-                  <span className="font-medium">{item.actorName}</span> {describeActivity(item)}
-                </p>
-                <span className="text-xs text-[var(--muted-foreground)]">
-                  {new Date(item.createdAt).toLocaleString()}
-                </span>
+              <li key={item.id} className="relative flex items-start gap-3.5">
+                <UserAvatar
+                  name={item.actorName}
+                  size="sm"
+                  className="relative z-10 ring-2 ring-[var(--surface)]"
+                />
+                <div className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5">
+                  <p className="text-sm text-[var(--foreground-secondary)]">
+                    <span className="font-semibold text-[var(--foreground)]">{item.actorName}</span>{" "}
+                    {describeActivity(item)}
+                  </p>
+                  <span className="mt-1 block font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                    {new Date(item.createdAt).toLocaleString()}
+                  </span>
+                </div>
               </li>
             ))}
           </ul>

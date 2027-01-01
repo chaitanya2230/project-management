@@ -124,13 +124,28 @@ describe("calendar utilities (timezone & DST safe)", () => {
     };
 
     expect(
-      filterCalendarItems([task, ms], { kind: "milestone", assignee: "all", status: "all", priority: "all" }),
+      filterCalendarItems([task, ms], {
+        kind: "milestone",
+        assignee: "all",
+        status: "all",
+        priority: "all",
+      }),
     ).toEqual([ms]);
     expect(
-      filterCalendarItems([task, ms], { kind: "all", assignee: "u1", status: "in_progress", priority: "urgent" }),
+      filterCalendarItems([task, ms], {
+        kind: "all",
+        assignee: "u1",
+        status: "in_progress",
+        priority: "urgent",
+      }),
     ).toEqual([task]);
     expect(
-      filterCalendarItems([task, ms], { kind: "all", assignee: "unassigned", status: "all", priority: "all" }),
+      filterCalendarItems([task, ms], {
+        kind: "all",
+        assignee: "unassigned",
+        status: "all",
+        priority: "all",
+      }),
     ).toEqual([]);
   });
 });

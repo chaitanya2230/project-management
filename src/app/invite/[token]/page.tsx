@@ -30,15 +30,19 @@ export default async function InvitePage({ params }: InvitePageProps) {
   const safeNext = validFormat ? `/invite/${token}` : "/dashboard";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--background)] px-4 py-6 sm:px-6">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between">
-        <Link href="/" aria-label="TeamBoard Home">
+    <div className="relative flex min-h-screen flex-col bg-[var(--background)] px-4 py-6 sm:px-6">
+      <div
+        aria-hidden="true"
+        className="tb-dot-grid pointer-events-none fixed inset-0 opacity-35 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_75%)]"
+      />
+      <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between">
+        <Link href="/" aria-label="TeamBoard Home" className="rounded-lg">
           <TeamBoardLogo />
         </Link>
         <ThemeToggle />
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center justify-center py-10">
+      <main className="tb-animate-in relative z-10 mx-auto flex w-full max-w-5xl flex-1 items-center justify-center py-10">
         {!configured ? (
           <AuthCard
             title="Workspace invitation"
@@ -67,13 +71,13 @@ export default async function InvitePage({ params }: InvitePageProps) {
             title="Join a TeamBoard workspace"
             description="Sign in or create an account to preview and accept this invitation."
           >
-            <div className="flex flex-col gap-3">
-              <Button asChild className="w-full">
+            <div className="flex flex-col gap-2.5">
+              <Button asChild size="lg" className="w-full">
                 <Link href={`/login?next=${encodeURIComponent(safeNext)}`}>
                   Sign in to continue
                 </Link>
               </Button>
-              <Button asChild variant="outline" className="w-full">
+              <Button asChild variant="outline" size="lg" className="w-full">
                 <Link href={`/signup?next=${encodeURIComponent(safeNext)}`}>Create an account</Link>
               </Button>
             </div>

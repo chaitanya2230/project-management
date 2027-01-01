@@ -18,10 +18,7 @@ export function getDiscussionSnippet(body: string, maxLength = 160): string {
   return `${collapsed.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
-export function isDiscussionUnread(
-  lastActivityAt: string,
-  lastReadAt: string | null,
-): boolean {
+export function isDiscussionUnread(lastActivityAt: string, lastReadAt: string | null): boolean {
   if (!lastReadAt) return true;
   const activityMs = new Date(lastActivityAt).getTime();
   const readMs = new Date(lastReadAt).getTime();

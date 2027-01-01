@@ -11,7 +11,9 @@ describe("Phase 8 productivity & reporting migration static security invariants 
   it("enables RLS and revokes PUBLIC/anon on time_entries, project_templates, and saved_views", () => {
     for (const table of ["time_entries", "project_templates", "saved_views"]) {
       expect(m8).toMatch(new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY;`));
-      expect(m8).toMatch(new RegExp(`REVOKE ALL ON public\\.${table} FROM PUBLIC, anon, authenticated;`));
+      expect(m8).toMatch(
+        new RegExp(`REVOKE ALL ON public\\.${table} FROM PUBLIC, anon, authenticated;`),
+      );
     }
   });
 
@@ -22,6 +24,8 @@ describe("Phase 8 productivity & reporting migration static security invariants 
   });
 
   it("scopes project_templates to workspace_id to prevent cross-workspace leakage", () => {
-    expect(m8).toMatch(/project_templates_select_member[\s\S]*private\.is_workspace_member\(workspace_id\)/);
+    expect(m8).toMatch(
+      /project_templates_select_member[\s\S]*private\.is_workspace_member\(workspace_id\)/,
+    );
   });
 });

@@ -26,11 +26,11 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen w-full bg-[var(--background)]">
-      {/* Desktop sidebar */}
+      {/* Desktop sticky sidebar */}
       <aside
         className={cn(
-          "hidden shrink-0 border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-200 md:flex md:flex-col",
-          collapsed ? "w-16" : "w-60",
+          "sticky top-0 hidden h-screen shrink-0 border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-200 ease-out md:flex md:flex-col",
+          collapsed ? "w-[68px]" : "w-[244px]",
         )}
       >
         <SidebarContent
@@ -44,7 +44,7 @@ export function AppShell({
 
       {/* Mobile navigation drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="p-0" aria-describedby={undefined}>
+        <SheetContent side="left" className="w-[268px] p-0" aria-describedby={undefined}>
           <SheetTitle>Navigation Menu</SheetTitle>
           <SidebarContent
             user={user}
@@ -62,7 +62,7 @@ export function AppShell({
           activeWorkspace={activeWorkspace}
           onOpenMobileMenu={() => setMobileOpen(true)}
         />
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="tb-animate-in flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>
   );

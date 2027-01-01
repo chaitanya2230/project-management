@@ -220,9 +220,7 @@ export function TemplateFormDialog({
                   aria-label={`Select color ${preset}`}
                   onClick={() => setColor(preset)}
                   className={`h-7 w-7 rounded-full border-2 transition-transform ${
-                    color === preset
-                      ? "scale-110 border-[var(--foreground)]"
-                      : "border-transparent"
+                    color === preset ? "scale-110 border-[var(--foreground)]" : "border-transparent"
                   }`}
                   style={{ backgroundColor: preset }}
                 />

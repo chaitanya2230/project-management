@@ -124,11 +124,7 @@ export function DiscussionsDashboard({
     const q = search.trim().toLowerCase();
     const list = discussions.filter((d) => {
       if (selectedListId === "general" && d.listId !== null) return false;
-      if (
-        selectedListId !== "all" &&
-        selectedListId !== "general" &&
-        d.listId !== selectedListId
-      ) {
+      if (selectedListId !== "all" && selectedListId !== "general" && d.listId !== selectedListId) {
         return false;
       }
       if (filter === "pinned" && !d.isPinned) return false;
@@ -182,9 +178,7 @@ export function DiscussionsDashboard({
           <Badge variant="outline">
             {discussions.length} {discussions.length === 1 ? "discussion" : "discussions"}
           </Badge>
-          <Badge variant="default">
-            {discussions.filter((d) => d.isUnread).length} unread
-          </Badge>
+          <Badge variant="default">{discussions.filter((d) => d.isUnread).length} unread</Badge>
         </div>
 
         {allowCreate ? (

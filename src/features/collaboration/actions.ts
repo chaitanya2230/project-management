@@ -105,7 +105,10 @@ export async function updateCommentAction(
 
   if (error) return { status: "error", message: "Could not update comment." };
   if (!updated || updated.length === 0) {
-    return { status: "error", message: "Comment not found or you do not have permission to edit it." };
+    return {
+      status: "error",
+      message: "Comment not found or you do not have permission to edit it.",
+    };
   }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/tasks`);
@@ -150,7 +153,10 @@ export async function deleteCommentAction(
 
   if (error) return { status: "error", message: "Could not delete comment." };
   if (!deleted || deleted.length === 0) {
-    return { status: "error", message: "Comment not found or you do not have permission to delete it." };
+    return {
+      status: "error",
+      message: "Comment not found or you do not have permission to delete it.",
+    };
   }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/tasks`);
@@ -192,7 +198,9 @@ export async function markNotificationReadAction(
   return { status: "success" };
 }
 
-export async function markAllNotificationsReadAction(workspaceId: string): Promise<CollabActionState> {
+export async function markAllNotificationsReadAction(
+  workspaceId: string,
+): Promise<CollabActionState> {
   if (!uuidSchema.safeParse(workspaceId).success) {
     return { status: "error", message: "Invalid workspace reference." };
   }

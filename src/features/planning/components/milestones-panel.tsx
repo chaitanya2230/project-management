@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, CheckCircle2, Flag, Loader2, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Flag, Loader2, Plus, Trash2 } from "lucide-react";
 import {
   createMilestoneAction,
   deleteMilestoneAction,
@@ -9,12 +9,14 @@ import {
   type PlanningActionState,
 } from "@/features/planning/actions";
 import type { MilestoneItem } from "@/features/planning/queries";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 
 const INITIAL_STATE: PlanningActionState = { status: "idle" };
 
@@ -48,16 +50,19 @@ export function MilestonesPanel({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+      <CardHeader className="border-b border-[var(--border)] pb-4">
+        <CardTitle className="flex items-center gap-2 text-sm">
           <Flag className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
           Milestones
         </CardTitle>
         <CardDescription>Track major project checkpoints and target dates.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-5">
+      <CardContent className="flex flex-col gap-5 pt-5">
         {canCreate && projects.length > 0 ? (
-          <form action={createAction} className="grid gap-3 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-3 sm:grid-cols-4">
+          <form
+            action={createAction}
+            className="grid gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 sm:grid-cols-[1.4fr_1fr_1fr_auto]"
+          >
             <input type="hidden" name="workspaceId" value={workspaceId} />
             {createState.status === "error" && createState.message ? (
               <div className="sm:col-span-4">
@@ -67,58 +72,69 @@ export function MilestonesPanel({
                 </Alert>
               </div>
             ) : null}
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="ms-title" className="text-xs">Title</Label>
-              <Input id="ms-title" name="title" placeholder="Beta Release" required maxLength={120} />
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="ms-title">Title</Label>
+              <Input
+                id="ms-title"
+                name="title"
+                placeholder="Beta Release"
+                required
+                maxLength={120}
+              />
             </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="ms-project" className="text-xs">Project</Label>
-              <select
-                id="ms-project"
-                name="projectId"
-                defaultValue={projects[0]?.id}
-                className="flex h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--foreground)]"
-              >
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="ms-project">Project</Label>
+              <Select id="ms-project" name="projectId" defaultValue={projects[0]?.id}>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="ms-date" className="text-xs">Target date</Label>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="ms-date">Target date</Label>
               <Input id="ms-date" name="dueDate" type="date" required />
             </div>
             <div className="flex items-end">
-              <Button type="submit" size="sm" className="w-full" disabled={createPending}>
-                {createPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                Add milestone
+              <Button type="submit" disabled={createPending} className="w-full sm:w-auto">
+                {createPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                )}
+                Add
               </Button>
             </div>
           </form>
         ) : null}
 
         {milestones.length === 0 ? (
-          <p className="py-4 text-center text-sm text-[var(--muted-foreground)]">
-            No milestones created yet.
-          </p>
+          <EmptyState
+            compact
+            icon={<Flag className="h-4 w-4" aria-hidden="true" />}
+            title="No milestones created yet"
+            description="Create a target checkpoint to track key delivery dates across projects."
+          />
         ) : (
           <ul className="divide-y divide-[var(--border)]">
             {milestones.map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="flex flex-col gap-0.5">
+              <li
+                key={m.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3 transition-colors hover:bg-[var(--surface-subtle)]/50"
+              >
+                <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-[var(--foreground)]">{m.title}</span>
-                    <Badge variant={m.status === "completed" ? "secondary" : "outline"}>
+                    <span className="text-sm font-medium text-[var(--foreground)]">{m.title}</span>
+                    <Badge variant={m.status === "completed" ? "success" : "outline"}>
                       {m.status === "completed" ? "Completed" : "Open"}
                     </Badge>
                   </div>
-                  <span className="text-xs text-[var(--muted-foreground)]">
-                    {m.projectName} · Due {m.dueDate}
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                    <span className="font-sans">{m.projectName}</span> · Due {m.dueDate}
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   {canCreate ? (
                     <form action={toggleAction}>
                       <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -144,8 +160,9 @@ export function MilestonesPanel({
                         size="icon"
                         aria-label={`Delete milestone ${m.title}`}
                         disabled={deletePending}
+                        className="text-[var(--muted-foreground)] hover:text-[var(--destructive)]"
                       >
-                        <Trash2 className="h-4 w-4 text-[var(--destructive)]" aria-hidden="true" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     </form>
                   ) : null}

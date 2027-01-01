@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 const INITIAL_STATE: ProjectFormState = { status: "idle" };
 
@@ -25,7 +26,7 @@ export function CreateProjectForm({ workspaceId }: CreateProjectFormProps) {
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" onClick={() => setOpen(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          New project (From scratch)
+          New project
         </Button>
         <Button asChild type="button" variant="outline" size="sm">
           <Link href={`/workspaces/${workspaceId}/templates`}>
@@ -38,8 +39,8 @@ export function CreateProjectForm({ workspaceId }: CreateProjectFormProps) {
   }
 
   return (
-    <Card className="w-full">
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
+    <Card className="tb-animate-in w-full border-[var(--primary-border)]">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
         <div>
           <CardTitle className="text-base">Create project</CardTitle>
           <CardDescription>
@@ -48,7 +49,7 @@ export function CreateProjectForm({ workspaceId }: CreateProjectFormProps) {
               href={`/workspaces/${workspaceId}/templates`}
               className="font-medium text-[var(--primary)] hover:underline"
             >
-              create from a template
+              start from a template
             </Link>
             .
           </CardDescription>
@@ -64,7 +65,7 @@ export function CreateProjectForm({ workspaceId }: CreateProjectFormProps) {
           <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-5">
         <form action={formAction} noValidate className="flex flex-col gap-4">
           <input type="hidden" name="workspaceId" value={workspaceId} />
 
@@ -97,7 +98,7 @@ export function CreateProjectForm({ workspaceId }: CreateProjectFormProps) {
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="project-description">Description (optional)</Label>
-            <textarea
+            <Textarea
               id="project-description"
               name="description"
               rows={3}
@@ -108,7 +109,6 @@ export function CreateProjectForm({ workspaceId }: CreateProjectFormProps) {
               aria-describedby={
                 state.fieldErrors?.description ? "project-description-error" : undefined
               }
-              className="flex w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-[var(--destructive)]"
             />
             {state.fieldErrors?.description ? (
               <p id="project-description-error" className="text-xs text-[var(--destructive)]">
@@ -117,7 +117,7 @@ export function CreateProjectForm({ workspaceId }: CreateProjectFormProps) {
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <Button type="submit" disabled={isPending}>
               {isPending ? (
                 <>

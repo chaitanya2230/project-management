@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { ProjectStatus } from "@/types/domain";
 
 const INITIAL_STATE: ProjectFormState = { status: "idle" };
@@ -57,14 +58,23 @@ export function ProjectDetailControls({
   const nextStatus: ProjectStatus = status === "active" ? "archived" : "active";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 border-t border-[var(--border)] pt-6">
+      <div className="space-y-0.5">
+        <h2 className="text-base font-semibold tracking-tight text-[var(--foreground)]">
+          Project settings
+        </h2>
+        <p className="text-xs text-[var(--muted-foreground)]">
+          Manage metadata, archive status, and deletion controls for this project.
+        </p>
+      </div>
+
       {canEdit ? (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Project details</CardTitle>
+          <CardHeader className="border-b border-[var(--border)] pb-4">
+            <CardTitle className="text-sm">Details &amp; visibility</CardTitle>
             <CardDescription>Update the project name or description.</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-5">
+          <CardContent className="flex flex-col gap-5 pt-5">
             <form action={editAction} noValidate className="flex flex-col gap-4">
               <input type="hidden" name="workspaceId" value={workspaceId} />
               <input type="hidden" name="projectId" value={projectId} />
@@ -101,7 +111,7 @@ export function ProjectDetailControls({
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="edit-project-description">Description</Label>
-                <textarea
+                <Textarea
                   id="edit-project-description"
                   name="description"
                   rows={3}
@@ -109,7 +119,6 @@ export function ProjectDetailControls({
                   defaultValue={description ?? ""}
                   disabled={editPending}
                   aria-invalid={Boolean(editState.fieldErrors?.description)}
-                  className="flex w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-[var(--destructive)]"
                 />
                 {editState.fieldErrors?.description ? (
                   <p className="text-xs text-[var(--destructive)]">
@@ -119,7 +128,7 @@ export function ProjectDetailControls({
               </div>
 
               <div>
-                <Button type="submit" disabled={editPending}>
+                <Button type="submit" size="sm" disabled={editPending}>
                   {editPending ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -158,8 +167,8 @@ export function ProjectDetailControls({
                     </p>
                     <p className="text-xs text-[var(--muted-foreground)]">
                       {status === "active"
-                        ? "Archived projects are kept for reference and hidden from the active list."
-                        : "Restore this project to return it to the active list."}
+                        ? "Archived projects are kept read-only for reference and hidden from active lists."
+                        : "Restore this project to make its tasks editable again."}
                     </p>
                   </div>
                   <Button type="submit" variant="outline" size="sm" disabled={statusPending}>
@@ -180,14 +189,16 @@ export function ProjectDetailControls({
       ) : null}
 
       {canDelete ? (
-        <Card className="border-red-200 dark:border-red-900/60">
-          <CardHeader>
-            <CardTitle className="text-base text-[var(--destructive)]">Danger zone</CardTitle>
+        <Card className="border-[var(--destructive-border)]">
+          <CardHeader className="border-b border-[var(--destructive-border)]/60 bg-[var(--destructive-subtle)]/40 pb-4">
+            <CardTitle className="text-sm text-[var(--destructive)]">Danger zone</CardTitle>
             <CardDescription>
-              Permanently delete this project. Type <strong>{name}</strong> to confirm.
+              Permanently delete this project. Type{" "}
+              <span className="font-mono font-semibold text-[var(--foreground)]">{name}</span> to
+              confirm.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5">
             <form action={deleteAction} noValidate className="flex flex-col gap-3">
               <input type="hidden" name="workspaceId" value={workspaceId} />
               <input type="hidden" name="projectId" value={projectId} />

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Lock, Play, Users } from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
 import { TemplatePreviewContent } from "@/features/templates/components/template-preview-content";
 import { TemplateStructureEditor } from "@/features/templates/components/template-structure-editor";
 import { getWorkspaceTemplate } from "@/features/templates/queries";
@@ -42,26 +43,26 @@ export default async function TemplateDetailPage({
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div>
-        <Button asChild variant="ghost" size="sm">
-          <Link href={`/workspaces/${workspaceId}/templates`}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to templates
-          </Link>
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="h-3.5 w-3.5 rounded-full"
-              style={{ backgroundColor: template.color ?? "#0f6e6e" }}
-              aria-hidden="true"
-            />
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-              {template.name}
-            </h1>
+      <PageHeader
+        backLink={
+          <Button asChild variant="ghost" size="sm">
+            <Link href={`/workspaces/${workspaceId}/templates`}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to templates
+            </Link>
+          </Button>
+        }
+        icon={
+          <span
+            className="h-4 w-4 rounded-full ring-2 ring-black/10 dark:ring-white/15"
+            style={{ backgroundColor: template.color ?? "#0b6b6a" }}
+            aria-hidden="true"
+          />
+        }
+        title={template.name}
+        description={`${template.description ?? "No description provided."} · Created by ${template.creatorName} · Used ${template.usageCount} ${template.usageCount === 1 ? "time" : "times"}`}
+        badge={
+          <>
             <Badge variant={template.visibility === "private" ? "warning" : "secondary"}>
               {template.visibility === "private" ? (
                 <Lock className="h-3 w-3" aria-hidden="true" />
@@ -72,25 +73,19 @@ export default async function TemplateDetailPage({
             </Badge>
             <Badge variant="outline">{template.category}</Badge>
             {template.archivedAt ? <Badge variant="destructive">Archived</Badge> : null}
-          </div>
-          <p className="text-sm text-[var(--muted-foreground)]">
-            {template.description ?? "No description provided."}
-          </p>
-          <p className="text-xs text-[var(--muted-foreground)]">
-            Created by {template.creatorName} · Used {template.usageCount}{" "}
-            {template.usageCount === 1 ? "time" : "times"}
-          </p>
-        </div>
-
-        {allowUse ? (
-          <Button asChild size="sm">
-            <Link href={`/workspaces/${workspaceId}/templates/${template.id}/use`}>
-              <Play className="h-4 w-4" aria-hidden="true" />
-              Use template
-            </Link>
-          </Button>
-        ) : null}
-      </div>
+          </>
+        }
+        actions={
+          allowUse ? (
+            <Button asChild size="sm">
+              <Link href={`/workspaces/${workspaceId}/templates/${template.id}/use`}>
+                <Play className="h-4 w-4" aria-hidden="true" />
+                Use template
+              </Link>
+            </Button>
+          ) : null
+        }
+      />
 
       {allowEdit && !template.archivedAt ? (
         <TemplateStructureEditor

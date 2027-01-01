@@ -62,9 +62,7 @@ const SAMPLE_PAYLOAD: TemplatePayload = {
       assigneeId: null,
     },
   ],
-  milestones: [
-    { key: "ms_1", title: "Alpha", description: null, dueDate: "2026-01-12" },
-  ],
+  milestones: [{ key: "ms_1", title: "Alpha", description: null, dueDate: "2026-01-12" }],
   dependencies: [
     { predecessorKey: "task_1", successorKey: "task_2" },
     { predecessorKey: "task_2", successorKey: "task_3" },
@@ -94,11 +92,9 @@ describe("template utilities", () => {
   });
 
   it("clears task dates in clear mode and skips milestones without a fallback date", () => {
-    const skipped = applyDateHandlingToStructure(
-      SAMPLE_PAYLOAD.tasks,
-      SAMPLE_PAYLOAD.milestones,
-      { mode: "clear" },
-    );
+    const skipped = applyDateHandlingToStructure(SAMPLE_PAYLOAD.tasks, SAMPLE_PAYLOAD.milestones, {
+      mode: "clear",
+    });
     expect(skipped.tasks[0]?.startDate).toBeNull();
     expect(skipped.tasks[0]?.dueDate).toBeNull();
     expect(skipped.milestones).toHaveLength(0);

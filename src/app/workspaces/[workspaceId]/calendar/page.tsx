@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CalendarDays } from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
 import { listWorkspaceProjects } from "@/features/projects/queries";
 import { CalendarView } from "@/features/planning/components/calendar-view";
 import { MilestonesPanel } from "@/features/planning/components/milestones-panel";
@@ -28,14 +30,11 @@ export default async function WorkspaceCalendarPage({
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-          Calendar &amp; Milestones
-        </h1>
-        <p className="text-sm text-[var(--muted-foreground)]">
-          Persisted task due dates and project milestones for {ctx.workspace.name}.
-        </p>
-      </div>
+      <PageHeader
+        icon={<CalendarDays className="h-5 w-5" aria-hidden="true" />}
+        title="Calendar & Milestones"
+        description={`Persisted task due dates and project milestones for ${ctx.workspace.name}.`}
+      />
 
       <CalendarView items={calendarItems} />
 

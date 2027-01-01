@@ -3,22 +3,24 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { AlertCircle, CalendarDays } from "lucide-react";
+import { AlertCircle, CheckSquare, ChevronLeft, ChevronRight } from "lucide-react";
 import { moveTaskAction } from "@/features/tasks/actions";
 import type { TaskAssigneeOption } from "@/features/tasks/components/create-task-form";
 import { TaskDetailSheet } from "@/features/tasks/components/task-detail-sheet";
 import type { TaskItem } from "@/features/tasks/queries";
-import {
-  getPriorityBadgeClasses,
-  isTaskOverdue,
-  TASK_PAGE_SIZE,
-  TASK_PRIORITY_LABELS,
-} from "@/features/tasks/utils";
+import { isTaskOverdue, TASK_PAGE_SIZE } from "@/features/tasks/utils";
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@/lib/constants";
 import { canEditTask } from "@/lib/auth/permissions";
+import { EmptyState } from "@/components/shared/empty-state";
+import {
+  DueDateChip,
+  PriorityBadge,
+  StatusBadge,
+  UserAvatar,
+} from "@/components/shared/task-indicators";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import type { TaskStatus, WorkspaceRole } from "@/types/domain";
 
 interface TaskListTableProps {
@@ -72,12 +74,11 @@ export function TaskListTable({
 
   if (items.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center">
-        <p className="text-sm font-medium text-[var(--foreground)]">No tasks match your filters</p>
-        <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-          Try clearing filters or create a new task to get started.
-        </p>
-      </div>
+      <EmptyState
+        icon={<CheckSquare className="h-5 w-5" aria-hidden="true" />}
+        title="No tasks match your filters"
+        description="Try clearing active filters or create a new task to get started."
+      />
     );
   }
 
@@ -90,16 +91,16 @@ export function TaskListTable({
         </Alert>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
-        <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+      <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-xs)]">
+        <table className="w-full min-w-[700px] border-collapse text-left text-sm">
           <thead>
-            <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-xs font-medium text-[var(--muted-foreground)]">
-              <th className="px-4 py-2.5">Task</th>
-              {showProjectColumn ? <th className="px-4 py-2.5">Project</th> : null}
-              <th className="px-4 py-2.5">Status</th>
-              <th className="px-4 py-2.5">Priority</th>
-              <th className="px-4 py-2.5">Assignee</th>
-              <th className="px-4 py-2.5">Due date</th>
+            <tr className="border-b border-[var(--border)] bg-[var(--surface-subtle)] text-[11px] font-semibold tracking-wide text-[var(--muted-foreground)] uppercase">
+              <th className="px-4 py-3">Task</th>
+              {showProjectColumn ? <th className="px-4 py-3">Project</th> : null}
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Priority</th>
+              <th className="px-4 py-3">Assignee</th>
+              <th className="px-4 py-3">Due date</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border)]">
@@ -107,12 +108,15 @@ export function TaskListTable({
               const overdue = isTaskOverdue(task.dueDate, task.status);
               const readOnly = !allowEdit || task.projectStatus === "archived";
               return (
-                <tr key={task.id} className="hover:bg-[var(--surface-muted)]/60">
-                  <td className="px-4 py-3">
+                <tr
+                  key={task.id}
+                  className="group transition-colors hover:bg-[var(--surface-subtle)]/80"
+                >
+                  <td className="max-w-sm px-4 py-3">
                     <button
                       type="button"
                       onClick={() => setSelectedTask(task)}
-                      className="text-left font-medium text-[var(--foreground)] hover:text-[var(--primary)] hover:underline"
+                      className="cursor-pointer text-left text-[13.5px] font-medium text-[var(--foreground)] transition-colors hover:text-[var(--primary)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded-sm"
                     >
                       {task.title}
                     </button>
@@ -121,7 +125,7 @@ export function TaskListTable({
                     <td className="px-4 py-3 text-xs text-[var(--muted-foreground)]">
                       <Link
                         href={`/workspaces/${workspaceId}/projects/${task.projectId}`}
-                        className="hover:text-[var(--foreground)] hover:underline"
+                        className="rounded-md bg-[var(--surface-muted)] px-2 py-0.5 font-medium text-[var(--foreground-secondary)] transition-colors hover:bg-[var(--border)] hover:text-[var(--foreground)]"
                       >
                         {task.projectName}
                       </Link>
@@ -129,48 +133,42 @@ export function TaskListTable({
                   ) : null}
                   <td className="px-4 py-3">
                     {readOnly ? (
-                      <Badge variant="outline">{TASK_STATUS_LABELS[task.status]}</Badge>
+                      <StatusBadge status={task.status} />
                     ) : (
-                      <select
+                      <Select
                         aria-label={`Change status for ${task.title}`}
                         disabled={busyTaskId === task.id}
                         value={task.status}
                         onChange={(e) => handleStatusChange(task, e.target.value as TaskStatus)}
-                        className="h-8 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                        wrapperClassName="w-fit"
+                        className="h-7 min-w-[116px] rounded-md pr-7 pl-2 text-xs font-medium"
                       >
                         {TASK_STATUSES.map((s) => (
                           <option key={s} value={s}>
                             {TASK_STATUS_LABELS[s]}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${getPriorityBadgeClasses(task.priority)}`}
-                    >
-                      {TASK_PRIORITY_LABELS[task.priority]}
-                    </span>
+                    <PriorityBadge priority={task.priority} />
                   </td>
-                  <td className="px-4 py-3 text-xs text-[var(--muted-foreground)]">
-                    {task.assigneeName ?? "Unassigned"}
-                  </td>
-                  <td className="px-4 py-3 text-xs">
-                    {task.dueDate ? (
-                      <span
-                        className={`inline-flex items-center gap-1 ${
-                          overdue
-                            ? "font-medium text-[var(--destructive)]"
-                            : "text-[var(--muted-foreground)]"
-                        }`}
-                      >
-                        <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                        {task.dueDate}
-                        {overdue ? " (Overdue)" : ""}
-                      </span>
+                  <td className="px-4 py-3 text-xs text-[var(--foreground-secondary)]">
+                    {task.assigneeName ? (
+                      <div className="inline-flex items-center gap-2">
+                        <UserAvatar name={task.assigneeName} size="xs" />
+                        <span className="max-w-[140px] truncate">{task.assigneeName}</span>
+                      </div>
                     ) : (
-                      <span className="text-[var(--muted-foreground)]">—</span>
+                      <span className="text-[var(--muted-foreground)]">Unassigned</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {task.dueDate ? (
+                      <DueDateChip dueDate={task.dueDate} overdue={overdue} showOverdueLabel />
+                    ) : (
+                      <span className="text-xs text-[var(--muted-foreground)]">—</span>
                     )}
                   </td>
                 </tr>
@@ -181,19 +179,25 @@ export function TaskListTable({
       </div>
 
       {totalPages > 1 ? (
-        <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-          <span>
-            Page {page} of {totalPages} ({total} tasks)
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+          <span className="font-mono tabular-nums">
+            Page {page} of {totalPages} · {total} tasks
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {page > 1 ? (
               <Button asChild variant="outline" size="sm">
-                <Link href={pageHref(page - 1)}>Previous</Link>
+                <Link href={pageHref(page - 1)}>
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  Previous
+                </Link>
               </Button>
             ) : null}
             {page < totalPages ? (
               <Button asChild variant="outline" size="sm">
-                <Link href={pageHref(page + 1)}>Next</Link>
+                <Link href={pageHref(page + 1)}>
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </Button>
             ) : null}
           </div>

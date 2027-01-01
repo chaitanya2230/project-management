@@ -265,9 +265,7 @@ export function applyDateHandlingToStructure(
     const fallback = options.clearModeMilestoneDate?.trim() || null;
     return {
       tasks: tasks.map((t) => ({ ...t, startDate: null, dueDate: null })),
-      milestones: fallback
-        ? milestones.map((m) => ({ ...m, dueDate: fallback }))
-        : [],
+      milestones: fallback ? milestones.map((m) => ({ ...m, dueDate: fallback })) : [],
     };
   }
 

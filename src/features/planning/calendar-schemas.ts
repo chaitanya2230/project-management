@@ -36,10 +36,7 @@ const eventFieldsSchema = z.object({
   participantIds: z.array(uuidSchema).max(50).default([]),
 });
 
-function validateEventDates(
-  data: z.infer<typeof eventFieldsSchema>,
-  ctx: z.RefinementCtx,
-) {
+function validateEventDates(data: z.infer<typeof eventFieldsSchema>, ctx: z.RefinementCtx) {
   if (data.endDate < data.startDate) {
     ctx.addIssue({
       code: "custom",

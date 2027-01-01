@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Link2, Users } from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { InviteManager } from "@/features/invites/components/invite-manager";
 import { listWorkspaceInvites } from "@/features/invites/queries";
@@ -26,27 +27,21 @@ export default async function WorkspaceTeamPage({ params }: WorkspaceTeamPagePro
   const invites = canManageInvites ? await listWorkspaceInvites(workspaceId) : [];
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--primary-subtle)] text-[var(--primary)]">
-          <Users className="h-5 w-5" aria-hidden="true" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">Team</h1>
-          <p className="text-sm text-[var(--muted-foreground)]">
-            Members of {ctx.workspace.name}. Email addresses are private and never shown here.
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <PageHeader
+        icon={<Users className="h-5 w-5" aria-hidden="true" />}
+        title="Team"
+        description={`Members of ${ctx.workspace.name}. Email addresses are private and never shown here.`}
+      />
 
       <Card>
-        <CardHeader>
+        <CardHeader className="border-b border-[var(--border)] pb-4">
           <CardTitle>Members ({members.length})</CardTitle>
           <CardDescription>
             Roles are enforced both on the server and in PostgreSQL Row Level Security.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5">
           <MemberManagement
             workspaceId={workspaceId}
             actorRole={ctx.workspace.role}
@@ -57,7 +52,7 @@ export default async function WorkspaceTeamPage({ params }: WorkspaceTeamPagePro
 
       {canManageInvites ? (
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b border-[var(--border)] pb-4">
             <CardTitle className="flex items-center gap-2">
               <Link2 className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
               Copyable invite links
@@ -67,7 +62,7 @@ export default async function WorkspaceTeamPage({ params }: WorkspaceTeamPagePro
               database.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5">
             <InviteManager
               workspaceId={workspaceId}
               actorRole={ctx.workspace.role}

@@ -1,6 +1,6 @@
 import { uuidSchema } from "@/features/workspaces/schemas";
 import type { ParsedTaskFilters } from "@/features/tasks/schemas";
-import { TASK_PAGE_SIZE, todayIsoDate } from "@/features/tasks/utils";
+import { sortTasksByPriorityDesc, TASK_PAGE_SIZE, todayIsoDate } from "@/features/tasks/utils";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { ProjectStatus, TaskPriority, TaskStatus } from "@/types/domain";
 
@@ -131,12 +131,23 @@ export async function listWorkspaceTasks(
       break;
   }
 
+  // Text column order in Postgres is alphabetical, not urgency-ranked.
+  // For priority_desc, sort by TASK_PRIORITY_RANK before paginating accurately.
+  if (filters.sort === "priority_desc") {
+    const { data, count, error } = await query.order("created_at", { ascending: false }).limit(500);
+    if (error || !data) return { items: [], total: 0 };
+
+    const mapped = data.map((row) => mapTaskRow(row as Parameters<typeof mapTaskRow>[0]));
+    const sorted = sortTasksByPriorityDesc(mapped);
+    return {
+      items: sorted.slice(from, to + 1),
+      total: count ?? sorted.length,
+    };
+  }
+
   switch (filters.sort) {
     case "due_asc":
       query = query.order("due_date", { ascending: true, nullsFirst: false });
-      break;
-    case "priority_desc":
-      query = query.order("priority", { ascending: false }).order("created_at", { ascending: false });
       break;
     case "title_asc":
       query = query.order("title", { ascending: true });
@@ -195,10 +206,7 @@ export async function listTasksForBoard(
   return data.map((row) => mapTaskRow(row as Parameters<typeof mapTaskRow>[0]));
 }
 
-export async function getTaskCounts(
-  workspaceId: string,
-  projectId?: string,
-): Promise<TaskCounts> {
+export async function getTaskCounts(workspaceId: string, projectId?: string): Promise<TaskCounts> {
   if (!uuidSchema.safeParse(workspaceId).success) return EMPTY_COUNTS;
 
   const supabase = await createServerSupabaseClient();
@@ -206,7 +214,10 @@ export async function getTaskCounts(
 
   const today = todayIsoDate();
   const baseFilter = () => {
-    let q = supabase.from("tasks").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId);
+    let q = supabase
+      .from("tasks")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId);
     if (projectId && uuidSchema.safeParse(projectId).success) {
       q = q.eq("project_id", projectId);
     }

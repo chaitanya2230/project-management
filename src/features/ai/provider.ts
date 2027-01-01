@@ -32,7 +32,9 @@ export function isAiAssistantEnabled(
 export async function generatePlanProposalDisabledSafe(params: {
   workspaceId: string;
   goal: string;
-}): Promise<{ ok: true; proposal: AiPlanProposal } | { ok: false; reason: "disabled" | "invalid" }> {
+}): Promise<
+  { ok: true; proposal: AiPlanProposal } | { ok: false; reason: "disabled" | "invalid" }
+> {
   if (!isAiAssistantEnabled()) {
     return { ok: false, reason: "disabled" };
   }

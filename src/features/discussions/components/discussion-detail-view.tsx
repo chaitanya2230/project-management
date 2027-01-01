@@ -218,7 +218,9 @@ export function DiscussionDetailView({
                     Private
                   </Badge>
                 ) : null}
-                {discussion.listName ? <Badge variant="outline">{discussion.listName}</Badge> : null}
+                {discussion.listName ? (
+                  <Badge variant="outline">{discussion.listName}</Badge>
+                ) : null}
               </div>
               <CardTitle className="text-2xl">{discussion.title}</CardTitle>
               <p className="text-xs text-[var(--muted-foreground)]">
@@ -283,7 +285,12 @@ export function DiscussionDetailView({
                 ) : null}
 
                 {allowEdit ? (
-                  <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEditOpen(true)}
+                  >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     Edit
                   </Button>
@@ -306,7 +313,8 @@ export function DiscussionDetailView({
 
           {discussion.isPrivate ? (
             <div className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
-              Visible only to <strong className="text-[var(--foreground)]">{discussion.authorName}</strong>
+              Visible only to{" "}
+              <strong className="text-[var(--foreground)]">{discussion.authorName}</strong>
               {participants.length > 0
                 ? `, ${participants.map((p) => p.displayName).join(", ")}`
                 : " (no other members added)"}
@@ -381,7 +389,10 @@ export function DiscussionDetailView({
                             aria-label="Delete reply"
                             onClick={() => setDeletingReplyId(reply.id)}
                           >
-                            <Trash2 className="h-3.5 w-3.5 text-[var(--destructive)]" aria-hidden="true" />
+                            <Trash2
+                              className="h-3.5 w-3.5 text-[var(--destructive)]"
+                              aria-hidden="true"
+                            />
                           </Button>
                         ) : null}
                       </div>
@@ -438,7 +449,10 @@ export function DiscussionDetailView({
                         key={m.userId}
                         type="button"
                         onClick={() =>
-                          setReplyBody((prev) => `${prev}${prev && !prev.endsWith(" ") ? " " : ""}@${m.displayName} `)
+                          setReplyBody(
+                            (prev) =>
+                              `${prev}${prev && !prev.endsWith(" ") ? " " : ""}@${m.displayName} `,
+                          )
                         }
                         className="rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] text-[var(--foreground)] hover:border-[var(--primary)]"
                       >
@@ -474,7 +488,9 @@ export function DiscussionDetailView({
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>Edit discussion</DialogTitle>
-            <DialogDescription>Update the title, content, list, or privacy settings.</DialogDescription>
+            <DialogDescription>
+              Update the title, content, list, or privacy settings.
+            </DialogDescription>
           </DialogHeader>
           <form action={editAction} noValidate className="flex flex-col gap-4">
             <input type="hidden" name="workspaceId" value={workspaceId} />

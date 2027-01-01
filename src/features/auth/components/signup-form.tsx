@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { signupAction, type AuthFormState } from "@/features/auth/actions";
-import { getPasswordStrength } from "@/features/auth/schemas";
+import { getPasswordStrength } from "@/features/auth/password-strength";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

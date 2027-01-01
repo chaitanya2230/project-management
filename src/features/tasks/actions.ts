@@ -112,7 +112,11 @@ export async function createTaskAction(
   if (project.status === "archived") return { status: "error", message: MESSAGES.archived };
 
   if (parsed.data.assigneeId) {
-    const valid = await isWorkspaceMember(supabase, parsed.data.workspaceId, parsed.data.assigneeId);
+    const valid = await isWorkspaceMember(
+      supabase,
+      parsed.data.workspaceId,
+      parsed.data.assigneeId,
+    );
     if (!valid) return { status: "error", message: MESSAGES.invalidAssignee };
   }
 
@@ -194,7 +198,11 @@ export async function updateTaskAction(
   if (project?.status === "archived") return { status: "error", message: MESSAGES.archived };
 
   if (parsed.data.assigneeId) {
-    const valid = await isWorkspaceMember(supabase, parsed.data.workspaceId, parsed.data.assigneeId);
+    const valid = await isWorkspaceMember(
+      supabase,
+      parsed.data.workspaceId,
+      parsed.data.assigneeId,
+    );
     if (!valid) return { status: "error", message: MESSAGES.invalidAssignee };
   }
 

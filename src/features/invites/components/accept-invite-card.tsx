@@ -2,12 +2,19 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, Building2, CalendarDays, CheckCircle2, Loader2 } from "lucide-react";
 import { acceptInviteAction, type InviteFormState } from "@/features/invites/actions";
 import type { InvitePreviewResult } from "@/features/invites/queries";
+import { RoleBadge } from "@/components/shared/role-badge";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { WORKSPACE_ROLES } from "@/lib/constants";
+import type { WorkspaceRole } from "@/types/domain";
+
+function isWorkspaceRole(value: string): value is WorkspaceRole {
+  return (WORKSPACE_ROLES as readonly string[]).includes(value);
+}
 
 const INITIAL_STATE: InviteFormState = { status: "idle" };
 
@@ -57,23 +64,42 @@ export function AcceptInviteCard({ rawToken, preview }: AcceptInviteCardProps) {
         </Alert>
       ) : null}
 
-      <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-4">
-        <p className="text-xs text-[var(--muted-foreground)]">Workspace</p>
-        <p className="mt-0.5 text-base font-semibold text-[var(--foreground)]">
-          {preview.workspaceName}
-        </p>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="text-xs text-[var(--muted-foreground)]">Invited role:</span>
-          <Badge className="capitalize">{preview.invitedRole}</Badge>
+      <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--primary-border)] bg-[var(--primary-subtle)] text-[var(--primary)]">
+            <Building2 className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium tracking-wide text-[var(--muted-foreground)] uppercase">
+              Workspace
+            </p>
+            <p className="truncate text-base font-semibold text-[var(--foreground)]">
+              {preview.workspaceName}
+            </p>
+          </div>
         </div>
-        {preview.expiresAt ? (
-          <p className="mt-2 text-xs text-[var(--muted-foreground)]">
-            Expires on {new Date(preview.expiresAt).toLocaleDateString()}. Single-use link.
-          </p>
-        ) : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-[var(--muted-foreground)]">Invited role:</span>
+            {preview.invitedRole ? (
+              isWorkspaceRole(preview.invitedRole) ? (
+                <RoleBadge role={preview.invitedRole} />
+              ) : (
+                <Badge className="capitalize">{preview.invitedRole}</Badge>
+              )
+            ) : null}
+          </div>
+          {preview.expiresAt ? (
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+              <CalendarDays className="h-3 w-3" aria-hidden="true" />
+              Expires {new Date(preview.expiresAt).toLocaleDateString()}
+            </span>
+          ) : null}
+        </div>
       </div>
 
-      <Button type="submit" disabled={isPending} className="w-full">
+      <Button type="submit" size="lg" disabled={isPending} className="w-full">
         {isPending ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -83,6 +109,9 @@ export function AcceptInviteCard({ rawToken, preview }: AcceptInviteCardProps) {
           "Accept invitation & join"
         )}
       </Button>
+      <p className="text-center text-xs text-[var(--muted-foreground)]">
+        This link is single-use and grants access only to this workspace.
+      </p>
     </form>
   );
 }

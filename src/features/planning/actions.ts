@@ -73,7 +73,9 @@ export async function createMilestoneAction(
   if (error) return { status: "error", message: "Could not create milestone." };
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
-  revalidatePath(`/workspaces/${parsed.data.workspaceId}/projects/${parsed.data.projectId}/calendar`);
+  revalidatePath(
+    `/workspaces/${parsed.data.workspaceId}/projects/${parsed.data.projectId}/calendar`,
+  );
   return { status: "success", message: "Milestone created." };
 }
 
@@ -224,7 +226,10 @@ export async function addDependencyAction(
 
   if (error) {
     if (error.code === "23514") {
-      return { status: "error", message: "Circular or self-referencing dependency is not allowed." };
+      return {
+        status: "error",
+        message: "Circular or self-referencing dependency is not allowed.",
+      };
     }
     return { status: "error", message: "Could not add dependency." };
   }

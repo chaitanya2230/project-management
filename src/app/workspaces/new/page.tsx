@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Building2 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
+import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentProfile } from "@/features/auth/queries";
 import { CreateWorkspaceForm } from "@/features/workspaces/components/create-workspace-form";
@@ -33,28 +34,20 @@ export default async function NewWorkspacePage() {
       activeWorkspace={active}
     >
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--primary-subtle)] text-[var(--primary)]">
-            <Building2 className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-              Create a workspace
-            </h1>
-            <p className="text-sm text-[var(--muted-foreground)]">
-              You will automatically become the Owner of this workspace.
-            </p>
-          </div>
-        </div>
+        <PageHeader
+          icon={<Building2 className="h-5 w-5" aria-hidden="true" />}
+          title="Create a workspace"
+          description="You will automatically become the Owner of this workspace."
+        />
 
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b border-[var(--border)] pb-4">
             <CardTitle>Workspace details</CardTitle>
             <CardDescription>
               Every workspace isolates its own members, invitations, projects, and tasks.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5">
             <CreateWorkspaceForm />
           </CardContent>
         </Card>

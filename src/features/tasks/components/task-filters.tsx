@@ -3,15 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { X } from "lucide-react";
-import type { TaskAssigneeOption, TaskProjectOption } from "@/features/tasks/components/create-task-form";
+import { KanbanSquare, LayoutList, SlidersHorizontal, X } from "lucide-react";
+import type {
+  TaskAssigneeOption,
+  TaskProjectOption,
+} from "@/features/tasks/components/create-task-form";
 import type { ParsedTaskFilters } from "@/features/tasks/schemas";
 import { TASK_PRIORITY_LABELS } from "@/features/tasks/utils";
 import { TASK_PRIORITIES, TASK_STATUSES, TASK_STATUS_LABELS } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
-
-const selectClasses =
-  "h-9 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
+import { Select } from "@/components/ui/select";
 
 interface TaskFiltersProps {
   filters: ParsedTaskFilters;
@@ -66,12 +67,19 @@ export function TaskFilters({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-[var(--shadow-xs)]">
       <div className="flex flex-wrap items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="hidden h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--muted-foreground)] sm:inline-flex"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+        </span>
+
         {!hideProjectFilter && projects.length > 0 ? (
-          <select
+          <Select
             aria-label="Filter by project"
-            className={selectClasses}
+            className="h-8 w-auto min-w-[130px] text-xs"
             value={filters.projectId}
             onChange={(e) => updateParam("project", e.target.value)}
           >
@@ -81,13 +89,13 @@ export function TaskFilters({
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         ) : null}
 
         {filters.view === "list" ? (
-          <select
+          <Select
             aria-label="Filter by status"
-            className={selectClasses}
+            className="h-8 w-auto min-w-[116px] text-xs"
             value={filters.status}
             onChange={(e) => updateParam("status", e.target.value)}
           >
@@ -97,12 +105,12 @@ export function TaskFilters({
                 {TASK_STATUS_LABELS[s]}
               </option>
             ))}
-          </select>
+          </Select>
         ) : null}
 
-        <select
+        <Select
           aria-label="Filter by priority"
-          className={selectClasses}
+          className="h-8 w-auto min-w-[118px] text-xs"
           value={filters.priority}
           onChange={(e) => updateParam("priority", e.target.value)}
         >
@@ -112,11 +120,11 @@ export function TaskFilters({
               {TASK_PRIORITY_LABELS[p]}
             </option>
           ))}
-        </select>
+        </Select>
 
-        <select
+        <Select
           aria-label="Filter by assignee"
-          className={selectClasses}
+          className="h-8 w-auto min-w-[126px] text-xs"
           value={filters.assignee}
           onChange={(e) => updateParam("assignee", e.target.value)}
         >
@@ -127,13 +135,13 @@ export function TaskFilters({
               {m.displayName}
             </option>
           ))}
-        </select>
+        </Select>
 
         {filters.view === "list" ? (
           <>
-            <select
+            <Select
               aria-label="Filter by due date"
-              className={selectClasses}
+              className="h-8 w-auto min-w-[124px] text-xs"
               value={filters.due}
               onChange={(e) => updateParam("due", e.target.value)}
             >
@@ -142,11 +150,11 @@ export function TaskFilters({
               <option value="today">Due today</option>
               <option value="upcoming">Upcoming</option>
               <option value="none">No due date</option>
-            </select>
+            </Select>
 
-            <select
+            <Select
               aria-label="Sort tasks"
-              className={selectClasses}
+              className="h-8 w-auto min-w-[124px] text-xs"
               value={filters.sort}
               onChange={(e) => updateParam("sort", e.target.value)}
             >
@@ -154,25 +162,50 @@ export function TaskFilters({
               <option value="due_asc">Due date</option>
               <option value="priority_desc">Priority</option>
               <option value="title_asc">Title (A–Z)</option>
-            </select>
+            </Select>
           </>
         ) : null}
 
         {hasActiveFilter ? (
-          <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={resetFilters}
+            className="h-8 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+          >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
             Clear
           </Button>
         ) : null}
       </div>
 
-      <div className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-0.5">
-        <Button asChild variant={filters.view === "list" ? "secondary" : "ghost"} size="sm">
-          <Link href={makeViewHref("list")}>List</Link>
-        </Button>
-        <Button asChild variant={filters.view === "board" ? "secondary" : "ghost"} size="sm">
-          <Link href={makeViewHref("board")}>Board</Link>
-        </Button>
+      {/* View mode segmented control */}
+      <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-0.5">
+        <Link
+          href={makeViewHref("list")}
+          aria-current={filters.view === "list" ? "page" : undefined}
+          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+            filters.view === "list"
+              ? "bg-[var(--surface)] text-[var(--foreground)] shadow-[var(--shadow-xs)]"
+              : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+          }`}
+        >
+          <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+          List
+        </Link>
+        <Link
+          href={makeViewHref("board")}
+          aria-current={filters.view === "board" ? "page" : undefined}
+          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+            filters.view === "board"
+              ? "bg-[var(--surface)] text-[var(--foreground)] shadow-[var(--shadow-xs)]"
+              : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+          }`}
+        >
+          <KanbanSquare className="h-3.5 w-3.5" aria-hidden="true" />
+          Board
+        </Link>
       </div>
     </div>
   );

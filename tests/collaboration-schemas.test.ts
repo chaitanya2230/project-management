@@ -11,9 +11,18 @@ const TASK_ID = "22222222-2222-4222-8222-222222222222";
 
 describe("collaboration schemas & attachment validation", () => {
   it("validates comment body length and trims whitespace", () => {
-    expect(createCommentSchema.safeParse({ workspaceId: WS_ID, taskId: TASK_ID, body: "   " }).success).toBe(false);
-    expect(createCommentSchema.safeParse({ workspaceId: WS_ID, taskId: TASK_ID, body: "a".repeat(4001) }).success).toBe(false);
-    const ok = createCommentSchema.safeParse({ workspaceId: WS_ID, taskId: TASK_ID, body: "  Looks good  " });
+    expect(
+      createCommentSchema.safeParse({ workspaceId: WS_ID, taskId: TASK_ID, body: "   " }).success,
+    ).toBe(false);
+    expect(
+      createCommentSchema.safeParse({ workspaceId: WS_ID, taskId: TASK_ID, body: "a".repeat(4001) })
+        .success,
+    ).toBe(false);
+    const ok = createCommentSchema.safeParse({
+      workspaceId: WS_ID,
+      taskId: TASK_ID,
+      body: "  Looks good  ",
+    });
     expect(ok.success).toBe(true);
     if (ok.success) expect(ok.data.body).toBe("Looks good");
   });
@@ -28,7 +37,9 @@ describe("collaboration schemas & attachment validation", () => {
   });
 
   it("sanitizes unsafe attachment filenames", () => {
-    expect(sanitizeAttachmentFilename("../../secret file?.pdf")).toBe("..-..-secret-file-.pdf".replace(/^\.+/, ""));
+    expect(sanitizeAttachmentFilename("../../secret file?.pdf")).toBe(
+      "..-..-secret-file-.pdf".replace(/^\.+/, ""),
+    );
     expect(sanitizeAttachmentFilename("   ")).toBe("attachment");
   });
 });

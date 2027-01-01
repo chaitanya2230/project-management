@@ -1,16 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, Check, CheckCircle2, Copy, Link2, Loader2, Ban } from "lucide-react";
+import { AlertCircle, Ban, Check, CheckCircle2, Copy, Link2, Loader2 } from "lucide-react";
 import {
   createInviteAction,
   revokeInviteAction,
   type InviteFormState,
 } from "@/features/invites/actions";
+import { EmptyState } from "@/components/shared/empty-state";
+import { RoleBadge } from "@/components/shared/role-badge";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { canRevokeInvite, getAllowedInviteRoles } from "@/lib/auth/permissions";
 import type { WorkspaceInvitePublicRow } from "@/types/database";
 import type { WorkspaceRole } from "@/types/domain";
@@ -65,28 +68,31 @@ export function InviteManager({ workspaceId, actorRole, invites }: InviteManager
 
   return (
     <div className="flex flex-col gap-5">
-      <form action={createAction} className="flex flex-wrap items-end gap-3">
+      <form
+        action={createAction}
+        className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4"
+      >
         <input type="hidden" name="workspaceId" value={workspaceId} />
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="invite-role-select"
-            className="text-xs font-medium text-[var(--muted-foreground)]"
+            className="text-xs font-medium text-[var(--foreground-secondary)]"
           >
             Role for invited teammate
           </label>
-          <select
+          <Select
             id="invite-role-select"
             name="role"
             defaultValue="member"
             disabled={createPending}
-            className="h-9 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            wrapperClassName="w-40"
           >
             {allowedRoles.map((r) => (
               <option key={r} value={r}>
                 {r.charAt(0).toUpperCase() + r.slice(1)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <Button type="submit" disabled={createPending}>
@@ -126,7 +132,7 @@ export function InviteManager({ workspaceId, actorRole, invites }: InviteManager
       ) : null}
 
       {createState.status === "success" && createState.generatedLink ? (
-        <Alert variant="warning" role="status" className="flex-col gap-3">
+        <Alert variant="warning" role="status" className="flex-col gap-3 p-4">
           <div className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="font-medium">
@@ -139,12 +145,12 @@ export function InviteManager({ workspaceId, actorRole, invites }: InviteManager
               readOnly
               value={createState.generatedLink}
               aria-label="Generated invite link"
-              className="min-w-0 flex-1 font-mono text-xs"
+              className="min-w-0 flex-1 bg-[var(--surface)] font-mono text-xs"
             />
             <Button type="button" variant="outline" onClick={handleCopy}>
               {copied ? (
                 <>
-                  <Check className="h-4 w-4" aria-hidden="true" />
+                  <Check className="h-4 w-4 text-[var(--success)]" aria-hidden="true" />
                   Copied
                 </>
               ) : (
@@ -159,35 +165,41 @@ export function InviteManager({ workspaceId, actorRole, invites }: InviteManager
       ) : null}
 
       {invites.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-[var(--border)] px-4 py-6 text-center text-sm text-[var(--muted-foreground)]">
-          No invitations created yet. Generate a single-use link above to invite a teammate.
-        </p>
+        <EmptyState
+          compact
+          icon={<Link2 className="h-4 w-4" aria-hidden="true" />}
+          title="No invitations created yet"
+          description="Generate a single-use link above to invite a teammate."
+        />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
+        <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
           <table className="w-full min-w-[560px] border-collapse text-sm">
-            <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-left text-xs font-medium text-[var(--muted-foreground)]">
+            <thead className="border-b border-[var(--border)] bg-[var(--surface-subtle)] text-left text-[11px] font-semibold tracking-wide text-[var(--muted-foreground)] uppercase">
               <tr>
-                <th className="px-4 py-2.5">Role</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5">Expires</th>
-                <th className="px-4 py-2.5 text-right">Actions</th>
+                <th className="px-4 py-3">Role</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Expires</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
+            <tbody className="divide-y divide-[var(--border)]">
               {invites.map((invite) => {
                 const status = getInviteStatusLabel(invite);
                 const revokable =
                   status.label === "Active" && canRevokeInvite(actorRole, invite.role);
 
                 return (
-                  <tr key={invite.id}>
-                    <td className="px-4 py-3 font-medium capitalize text-[var(--foreground)]">
-                      {invite.role}
+                  <tr
+                    key={invite.id}
+                    className="transition-colors hover:bg-[var(--surface-subtle)]/70"
+                  >
+                    <td className="px-4 py-3">
+                      <RoleBadge role={invite.role} />
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant={status.variant}>{status.label}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-xs tabular-nums text-[var(--muted-foreground)]">
+                    <td className="px-4 py-3 font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
                       {new Date(invite.expires_at).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -226,6 +238,7 @@ export function InviteManager({ workspaceId, actorRole, invites }: InviteManager
                             variant="ghost"
                             size="sm"
                             onClick={() => setConfirmRevokeId(invite.id)}
+                            className="text-[var(--muted-foreground)] hover:text-[var(--destructive)]"
                           >
                             <Ban className="h-3.5 w-3.5" aria-hidden="true" />
                             Revoke

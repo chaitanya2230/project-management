@@ -8,9 +8,6 @@ interface ProjectSubNavProps {
   active: "overview" | "board" | "calendar" | "discussions";
 }
 
-/**
- * Reusable project-level sub-navigation across Overview/Tasks, Kanban, Calendar, and Discussions.
- */
 export function ProjectSubNav({ workspaceId, projectId, active }: ProjectSubNavProps) {
   const base = `/workspaces/${workspaceId}/projects/${projectId}`;
   const items = [
@@ -43,7 +40,7 @@ export function ProjectSubNav({ workspaceId, projectId, active }: ProjectSubNavP
   return (
     <nav
       aria-label="Project navigation"
-      className="flex flex-wrap items-center gap-1 border-b border-[var(--border)] pb-2"
+      className="flex flex-wrap items-center gap-1 border-b border-[var(--border)]"
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -54,10 +51,10 @@ export function ProjectSubNav({ workspaceId, projectId, active }: ProjectSubNavP
             href={item.href}
             aria-current={isCurrent ? "page" : undefined}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+              "relative inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
               isCurrent
-                ? "bg-[var(--primary-subtle)] text-[var(--primary)]"
-                : "text-[var(--muted-foreground)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]",
+                ? "border-[var(--primary)] text-[var(--primary)]"
+                : "border-transparent text-[var(--muted-foreground)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)]",
             )}
           >
             <Icon className="h-4 w-4" aria-hidden="true" />

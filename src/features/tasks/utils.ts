@@ -33,15 +33,12 @@ export function computeNextPosition(existingPositions: number[]): number {
   return max + TASK_POSITION_STEP;
 }
 
-export function getPriorityBadgeClasses(priority: TaskPriority): string {
-  switch (priority) {
-    case "urgent":
-      return "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300";
-    case "high":
-      return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300";
-    case "medium":
-      return "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/50 dark:text-sky-300";
-    default:
-      return "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--muted-foreground)]";
-  }
+export function sortTasksByPriorityDesc<T extends { priority: TaskPriority; createdAt: string }>(
+  tasks: readonly T[],
+): T[] {
+  return [...tasks].sort((a, b) => {
+    const rankDiff = TASK_PRIORITY_RANK[b.priority] - TASK_PRIORITY_RANK[a.priority];
+    if (rankDiff !== 0) return rankDiff;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
 }

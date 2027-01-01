@@ -13,7 +13,7 @@ vi.mock("@supabase/ssr", () => ({
   })),
 }));
 
-import { isProtectedPath, updateSession } from "@/lib/supabase/middleware";
+import { hasSupabaseAuthCookie, isProtectedPath, updateSession } from "@/lib/supabase/middleware";
 
 describe("auth middleware / route protection", () => {
   const originalUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -39,6 +39,24 @@ describe("auth middleware / route protection", () => {
     expect(isProtectedPath("/")).toBe(false);
   });
 
+  it("detects standard and chunked Supabase auth cookies", () => {
+    expect(hasSupabaseAuthCookie(new NextRequest("http://localhost:3000/"))).toBe(false);
+    expect(
+      hasSupabaseAuthCookie(
+        new NextRequest("http://localhost:3000/", {
+          headers: { cookie: "sb-proj-auth-token=abc" },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      hasSupabaseAuthCookie(
+        new NextRequest("http://localhost:3000/", {
+          headers: { cookie: "sb-proj-auth-token.0=chunk0; sb-proj-auth-token.1=chunk1" },
+        }),
+      ),
+    ).toBe(true);
+  });
+
   it("fails closed when Supabase env vars are missing", async () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -53,12 +71,34 @@ describe("auth middleware / route protection", () => {
     expect(loginRes.status).toBe(200);
   });
 
+  it("skips Supabase auth calls when no session cookie is present", async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-placeholder";
+
+    const publicRes = await updateSession(new NextRequest("http://localhost:3000/"));
+    expect(publicRes.status).toBe(200);
+    expect(mockGetUser).not.toHaveBeenCalled();
+
+    const protectedRes = await updateSession(
+      new NextRequest("http://localhost:3000/projects?tab=all"),
+    );
+    expect(protectedRes.status).toBe(307);
+    expect(protectedRes.headers.get("location")).toBe(
+      "http://localhost:3000/login?next=%2Fprojects%3Ftab%3Dall",
+    );
+    expect(mockGetUser).not.toHaveBeenCalled();
+  });
+
   it("redirects unauthenticated visitors away from protected routes with next param", async () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-placeholder";
     mockGetUser.mockResolvedValue({ data: { user: null } });
 
-    const res = await updateSession(new NextRequest("http://localhost:3000/projects?tab=all"));
+    const res = await updateSession(
+      new NextRequest("http://localhost:3000/projects?tab=all", {
+        headers: { cookie: "sb-example-auth-token=expired" },
+      }),
+    );
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe(
       "http://localhost:3000/login?next=%2Fprojects%3Ftab%3Dall",
@@ -70,7 +110,11 @@ describe("auth middleware / route protection", () => {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-placeholder";
     mockGetUser.mockResolvedValue({ data: { user: null } });
 
-    const res = await updateSession(new NextRequest("http://localhost:3000/reset-password"));
+    const res = await updateSession(
+      new NextRequest("http://localhost:3000/reset-password", {
+        headers: { cookie: "sb-example-auth-token=invalid" },
+      }),
+    );
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe(
       "http://localhost:3000/forgot-password?error=invalid_link",
@@ -82,7 +126,11 @@ describe("auth middleware / route protection", () => {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-placeholder";
     mockGetUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
 
-    const res = await updateSession(new NextRequest("http://localhost:3000/login"));
+    const res = await updateSession(
+      new NextRequest("http://localhost:3000/login", {
+        headers: { cookie: "sb-example-auth-token=valid" },
+      }),
+    );
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe("http://localhost:3000/dashboard");
   });

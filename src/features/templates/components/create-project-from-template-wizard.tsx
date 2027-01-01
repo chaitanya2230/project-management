@@ -375,14 +375,23 @@ export function CreateProjectFromTemplateWizard({
                   </h3>
                   <div className="max-h-64 divide-y divide-[var(--border)] overflow-y-auto rounded-md border border-[var(--border)]">
                     {template.payload.tasks.map((task) => (
-                      <label key={task.key} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                      <label
+                        key={task.key}
+                        className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
+                      >
                         <span className="flex items-center gap-2">
                           <input
                             type="checkbox"
                             checked={selectedTaskKeys.includes(task.key)}
                             onChange={() => toggleTask(task.key)}
                           />
-                          <span className={task.parentKey ? "pl-4 text-[var(--muted-foreground)]" : "font-medium text-[var(--foreground)]"}>
+                          <span
+                            className={
+                              task.parentKey
+                                ? "pl-4 text-[var(--muted-foreground)]"
+                                : "font-medium text-[var(--foreground)]"
+                            }
+                          >
                             {task.parentKey ? "↳ " : ""}
                             {task.title}
                           </span>

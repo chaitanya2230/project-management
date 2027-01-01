@@ -223,7 +223,10 @@ export function ProjectCalendar({
     });
   };
 
-  const handleDropOnDate = async (targetDate: string, payload?: { kind: CalendarItemKind; id: string; title: string }) => {
+  const handleDropOnDate = async (
+    targetDate: string,
+    payload?: { kind: CalendarItemKind; id: string; title: string },
+  ) => {
     setDragOverDate(null);
     const active = payload ?? draggedItem;
     setDraggedItem(null);
@@ -284,8 +287,7 @@ export function ProjectCalendar({
   const renderItemChip = (item: UnifiedCalendarItem) => {
     const title = getItemTitle(item);
     const draggable = canDragItem(item);
-    const prefix =
-      item.kind === "milestone" ? "◆ " : item.kind === "event" ? "● " : "";
+    const prefix = item.kind === "milestone" ? "◆ " : item.kind === "event" ? "● " : "";
     const timeBadge =
       item.kind === "event" && !item.isAllDay && item.startAt
         ? `${formatTimestampInTimezone(item.startAt, timezone).time} `
@@ -322,7 +324,9 @@ export function ProjectCalendar({
     );
   };
 
-  const parseDropPayload = (e: React.DragEvent): { kind: CalendarItemKind; id: string; title: string } | undefined => {
+  const parseDropPayload = (
+    e: React.DragEvent,
+  ): { kind: CalendarItemKind; id: string; title: string } | undefined => {
     try {
       const raw = e.dataTransfer.getData("application/json");
       if (!raw) return undefined;
@@ -344,7 +348,10 @@ export function ProjectCalendar({
     const monthPrefix = anchorDate.slice(0, 7);
     return filteredItems
       .map((item) => ({ item, range: getItemDateRange(item, timezone) }))
-      .filter(({ range }) => range.startDate.startsWith(monthPrefix) || range.endDate.startsWith(monthPrefix))
+      .filter(
+        ({ range }) =>
+          range.startDate.startsWith(monthPrefix) || range.endDate.startsWith(monthPrefix),
+      )
       .sort((a, b) => a.range.startDate.localeCompare(b.range.startDate));
   }, [anchorDate, filteredItems, timezone]);
 
@@ -574,9 +581,7 @@ export function ProjectCalendar({
                         void handleDropOnDate(dateStr, parseDropPayload(e));
                       }}
                       className={`flex min-h-[6.5rem] flex-col gap-1 p-1.5 transition-colors ${
-                        isDragOver
-                          ? "bg-[var(--primary-subtle)]"
-                          : "bg-[var(--surface)]"
+                        isDragOver ? "bg-[var(--primary-subtle)]" : "bg-[var(--surface)]"
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -727,7 +732,10 @@ export function ProjectCalendar({
                         {item.kind === "milestone" ? (
                           <Flag className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
                         ) : (
-                          <CalendarDays className="h-4 w-4 text-[var(--muted-foreground)]" aria-hidden="true" />
+                          <CalendarDays
+                            className="h-4 w-4 text-[var(--muted-foreground)]"
+                            aria-hidden="true"
+                          />
                         )}
                         <span className="font-medium text-[var(--foreground)]">
                           {getItemTitle(item)}

@@ -1,4 +1,9 @@
-import { addDaysIso, calendarDaysBetween, parseIsoDateUtc, formatIsoDateUtc } from "@/features/templates/utils";
+import {
+  addDaysIso,
+  calendarDaysBetween,
+  parseIsoDateUtc,
+  formatIsoDateUtc,
+} from "@/features/templates/utils";
 import type { TaskItem } from "@/features/tasks/queries";
 import type { ProjectStatus, TaskPriority, TaskStatus } from "@/types/domain";
 
@@ -143,7 +148,14 @@ function getTzOffsetMs(utcMs: number, timeZone: string): number {
 
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? "0");
   const hour = get("hour") === 24 ? 0 : get("hour");
-  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), hour, get("minute"), get("second"));
+  const asUtc = Date.UTC(
+    get("year"),
+    get("month") - 1,
+    get("day"),
+    hour,
+    get("minute"),
+    get("second"),
+  );
   return asUtc - utcMs;
 }
 
@@ -201,11 +213,7 @@ export function getWeekDates(anchorIso: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDaysIso(sunday, i));
 }
 
-export function shiftAnchorDate(
-  anchorIso: string,
-  view: CalendarViewMode,
-  delta: number,
-): string {
+export function shiftAnchorDate(anchorIso: string, view: CalendarViewMode, delta: number): string {
   const parsed = parseIsoDateUtc(anchorIso);
   if (!parsed) return anchorIso;
 

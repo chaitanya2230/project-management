@@ -27,15 +27,21 @@ describe("Milestone 2 discussions migration static security invariants (not live
 
   it("enforces private discussion isolation in RLS and keeps reply_count trigger-managed", () => {
     expect(m10).toMatch(/private\.can_view_discussion/);
-    expect(m10).toMatch(/is_private = false\s+OR author_id = auth\.uid\(\)\s+OR private\.is_discussion_member\(id\)/);
+    expect(m10).toMatch(
+      /is_private = false\s+OR author_id = auth\.uid\(\)\s+OR private\.is_discussion_member\(id\)/,
+    );
     expect(m10).not.toMatch(/GRANT INSERT \([^)]*reply_count[^)]*\) ON public\.discussions/);
     expect(m10).not.toMatch(/GRANT UPDATE \([^)]*reply_count[^)]*\) ON public\.discussions/);
     expect(m10).not.toMatch(/GRANT UPDATE \([^)]*last_activity_at[^)]*\) ON public\.discussions/);
   });
 
   it("never leaks private discussions into workspace-wide activity_events", () => {
-    expect(m10).toMatch(/IF NEW\.is_private = false THEN[\s\S]*INSERT INTO public\.activity_events/);
-    expect(m10).toMatch(/IF v_disc\.is_private = false THEN[\s\S]*INSERT INTO public\.activity_events/);
+    expect(m10).toMatch(
+      /IF NEW\.is_private = false THEN[\s\S]*INSERT INTO public\.activity_events/,
+    );
+    expect(m10).toMatch(
+      /IF v_disc\.is_private = false THEN[\s\S]*INSERT INTO public\.activity_events/,
+    );
   });
 
   it("clears discussion access on member removal and guards mention notifications", () => {

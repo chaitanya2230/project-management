@@ -123,7 +123,11 @@ export function CalendarEventDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form action={isEditing ? updateAction : createAction} noValidate className="flex flex-col gap-4">
+        <form
+          action={isEditing ? updateAction : createAction}
+          noValidate
+          className="flex flex-col gap-4"
+        >
           <input type="hidden" name="workspaceId" value={workspaceId} />
           <input type="hidden" name="projectId" value={projectId} />
           {event ? <input type="hidden" name="eventId" value={event.id} /> : null}

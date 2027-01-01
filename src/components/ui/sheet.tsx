@@ -16,7 +16,7 @@ export function SheetOverlay({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>) {
   return (
     <DialogPrimitive.Overlay
-      className={cn("fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[1px]", className)}
+      className={cn("tb-overlay fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-[2px]", className)}
       {...props}
     />
   );
@@ -35,8 +35,8 @@ export function SheetContent({
       <SheetOverlay />
       <DialogPrimitive.Content
         className={cn(
-          "fixed inset-y-0 z-50 flex h-full w-72 max-w-[85vw] flex-col border-[var(--border)] bg-[var(--surface)] shadow-xl focus:outline-none",
-          side === "left" ? "left-0 border-r" : "right-0 border-l",
+          "fixed inset-y-0 z-50 flex h-full w-72 max-w-[92vw] flex-col border-[var(--border)] bg-[var(--surface-elevated)] shadow-[var(--shadow-lg)] focus:outline-none",
+          side === "left" ? "tb-sheet-left left-0 border-r" : "tb-sheet-right right-0 border-l",
           className,
         )}
         {...props}
@@ -44,9 +44,9 @@ export function SheetContent({
         {children}
         <DialogPrimitive.Close
           aria-label="Close navigation menu"
-          className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="absolute top-3.5 right-3.5 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </SheetPortal>
@@ -54,7 +54,7 @@ export function SheetContent({
 }
 
 export function SheetHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1 pr-6 text-left", className)} {...props} />;
+  return <div className={cn("flex flex-col gap-1 pr-8 text-left", className)} {...props} />;
 }
 
 export function SheetTitle({

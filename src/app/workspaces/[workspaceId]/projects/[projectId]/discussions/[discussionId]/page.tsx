@@ -35,7 +35,7 @@ export default async function DiscussionDetailPage({
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div>
+      <div className="-ml-2 self-start">
         <Button asChild variant="ghost" size="sm">
           <Link href={`/workspaces/${workspaceId}/projects/${projectId}/discussions`}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FolderKanban } from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
 import { DiscussionsDashboard } from "@/features/discussions/components/discussions-dashboard";
 import { listDiscussionLists, listProjectDiscussions } from "@/features/discussions/queries";
 import { ProjectSubNav } from "@/features/projects/components/project-sub-nav";
@@ -34,33 +35,24 @@ export default async function ProjectDiscussionsPage({
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <div>
-        <Button asChild variant="ghost" size="sm">
-          <Link href={`/workspaces/${workspaceId}/projects`}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to projects
-          </Link>
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--primary-subtle)] text-[var(--primary)]">
-            <FolderKanban className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-              {project.name} — Discussions
-            </h1>
-            <p className="text-sm text-[var(--muted-foreground)]">
-              Announcements, open questions, and team decisions for {project.name}.
-            </p>
-          </div>
-        </div>
-        <Badge variant={project.status === "active" ? "secondary" : "outline"}>
-          {project.status === "active" ? "Active" : "Archived"}
-        </Badge>
-      </div>
+      <PageHeader
+        backLink={
+          <Button asChild variant="ghost" size="sm">
+            <Link href={`/workspaces/${workspaceId}/projects`}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to projects
+            </Link>
+          </Button>
+        }
+        icon={<FolderKanban className="h-5 w-5" aria-hidden="true" />}
+        title={`${project.name} — Discussions`}
+        description={`Announcements, open questions, and team decisions for ${project.name}.`}
+        badge={
+          <Badge variant={project.status === "active" ? "success" : "outline"}>
+            {project.status === "active" ? "Active" : "Archived"}
+          </Badge>
+        }
+      />
 
       <ProjectSubNav workspaceId={workspaceId} projectId={projectId} active="discussions" />
 

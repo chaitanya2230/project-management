@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { createWorkspaceAction, type WorkspaceFormState } from "@/features/workspaces/actions";
-import { slugifyWorkspaceName } from "@/features/workspaces/schemas";
+import { slugifyWorkspaceName } from "@/features/workspaces/slug";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

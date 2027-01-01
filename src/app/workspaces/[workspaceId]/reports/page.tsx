@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BarChart3 } from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
 import { ReportsDashboard } from "@/features/reporting/components/reports-dashboard";
 import { getWorkspaceReportData } from "@/features/reporting/queries";
 import { getWorkspaceContext } from "@/features/workspaces/queries";
@@ -20,15 +22,12 @@ export default async function WorkspaceReportsPage({
   const report = await getWorkspaceReportData(workspaceId);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-          Reports &amp; Export
-        </h1>
-        <p className="text-sm text-[var(--muted-foreground)]">
-          Authorized project progress, team workload, and safe CSV export for {ctx.workspace.name}.
-        </p>
-      </div>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <PageHeader
+        icon={<BarChart3 className="h-5 w-5" aria-hidden="true" />}
+        title="Reports & Export"
+        description={`Authorized project progress, team workload, and safe CSV export for ${ctx.workspace.name}.`}
+      />
       <ReportsDashboard workspaceSlug={ctx.workspace.slug} report={report} />
     </div>
   );

@@ -131,7 +131,8 @@ export async function createCalendarEventAction(
   if (!user) return { status: "error", message: MESSAGES.unauthenticated };
 
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
-  if (!role || !canCreateCalendarEvent(role)) return { status: "error", message: MESSAGES.forbidden };
+  if (!role || !canCreateCalendarEvent(role))
+    return { status: "error", message: MESSAGES.forbidden };
 
   const projectStatus = await getProjectStatus(
     supabase,
@@ -491,7 +492,11 @@ export async function rescheduleCalendarItemAction(input: {
     const endParts = formatTimestampInTimezone(ev.end_at, tz);
     nextStartAt = zonedDateTimeToUtcIso(shifted.startDate, startParts.time, tz);
     nextEndAt = zonedDateTimeToUtcIso(shifted.endDate, endParts.time, tz);
-    if (!nextStartAt || !nextEndAt || new Date(nextEndAt).getTime() <= new Date(nextStartAt).getTime()) {
+    if (
+      !nextStartAt ||
+      !nextEndAt ||
+      new Date(nextEndAt).getTime() <= new Date(nextStartAt).getTime()
+    ) {
       return { ok: false, error: MESSAGES.invalidTime };
     }
   }

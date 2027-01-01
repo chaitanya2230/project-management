@@ -226,7 +226,12 @@ describe("template server action authorization boundaries", () => {
                     template_payload: {
                       version: 1,
                       projectDescription: "Desc",
-                      enabledModules: { tasks: true, kanban: true, calendar: true, discussions: true },
+                      enabledModules: {
+                        tasks: true,
+                        kanban: true,
+                        calendar: true,
+                        discussions: true,
+                      },
                       taskLists: [],
                       milestones: [],
                       dependencies: [],

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { computeNextPosition, isTaskOverdue, TASK_POSITION_STEP } from "@/features/tasks/utils";
+import {
+  computeNextPosition,
+  isTaskOverdue,
+  sortTasksByPriorityDesc,
+  TASK_POSITION_STEP,
+} from "@/features/tasks/utils";
 
 describe("task utility helpers", () => {
   it("computes next Kanban position cleanly", () => {
@@ -13,5 +18,16 @@ describe("task utility helpers", () => {
     expect(isTaskOverdue("2000-01-01", "done")).toBe(false);
     expect(isTaskOverdue("2999-12-31", "todo")).toBe(false);
     expect(isTaskOverdue(null, "todo")).toBe(false);
+  });
+
+  it("sorts tasks by urgency rank instead of alphabetical text order", () => {
+    const sorted = sortTasksByPriorityDesc([
+      { id: "m", priority: "medium", createdAt: "2026-01-02T00:00:00Z" },
+      { id: "l", priority: "low", createdAt: "2026-01-03T00:00:00Z" },
+      { id: "h-old", priority: "high", createdAt: "2026-01-01T00:00:00Z" },
+      { id: "h-new", priority: "high", createdAt: "2026-01-04T00:00:00Z" },
+      { id: "u", priority: "urgent", createdAt: "2026-01-01T00:00:00Z" },
+    ]);
+    expect(sorted.map((t) => t.id)).toEqual(["u", "h-new", "h-old", "m", "l"]);
   });
 });

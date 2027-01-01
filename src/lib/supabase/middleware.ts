@@ -14,11 +14,16 @@ const PROTECTED_PREFIXES = [
 ];
 
 const AUTH_GUEST_ONLY_PATHS = ["/login", "/signup"];
+const SUPABASE_AUTH_COOKIE_PATTERN = /^sb-.+-auth-token(?:\.\d+)?$/;
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
+}
+
+export function hasSupabaseAuthCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((cookie) => SUPABASE_AUTH_COOKIE_PATTERN.test(cookie.name));
 }
 
 function copyCookies(source: NextResponse, target: NextResponse) {
@@ -27,8 +32,22 @@ function copyCookies(source: NextResponse, target: NextResponse) {
   });
 }
 
-export async function updateSession(request: NextRequest): Promise<NextResponse> {
+function buildUnauthenticatedRedirect(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
+  const loginUrl = request.nextUrl.clone();
+  loginUrl.pathname = "/login";
+  loginUrl.search = "";
+  if (pathname !== "/reset-password") {
+    loginUrl.searchParams.set("next", `${pathname}${search}`);
+  } else {
+    loginUrl.pathname = "/forgot-password";
+    loginUrl.searchParams.set("error", "invalid_link");
+  }
+  return NextResponse.redirect(loginUrl);
+}
+
+export async function updateSession(request: NextRequest): Promise<NextResponse> {
+  const { pathname } = request.nextUrl;
   const env = getSupabaseEnv();
 
   // Fail closed when Supabase environment variables are missing.
@@ -38,6 +57,14 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
       url.pathname = "/login";
       url.search = "?error=config_required";
       return NextResponse.redirect(url);
+    }
+    return NextResponse.next({ request });
+  }
+
+  // Fast path: skip Supabase client creation and auth round-trip when no session cookie exists.
+  if (!hasSupabaseAuthCookie(request)) {
+    if (isProtectedPath(pathname)) {
+      return buildUnauthenticatedRedirect(request);
     }
     return NextResponse.next({ request });
   }
@@ -66,16 +93,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   } = await supabase.auth.getUser();
 
   if (!user && isProtectedPath(pathname)) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.search = "";
-    if (pathname !== "/reset-password") {
-      loginUrl.searchParams.set("next", `${pathname}${search}`);
-    } else {
-      loginUrl.pathname = "/forgot-password";
-      loginUrl.searchParams.set("error", "invalid_link");
-    }
-    const redirectResponse = NextResponse.redirect(loginUrl);
+    const redirectResponse = buildUnauthenticatedRedirect(request);
     copyCookies(response, redirectResponse);
     return redirectResponse;
   }

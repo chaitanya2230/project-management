@@ -331,8 +331,7 @@ export function TemplatesDashboard({
                     <Badge variant="outline">{tpl.category}</Badge>
                     {tpl.archivedAt ? <Badge variant="destructive">Archived</Badge> : null}
                     <Badge variant="outline">
-                      {tpl.stats.taskListCount}{" "}
-                      {tpl.stats.taskListCount === 1 ? "list" : "lists"}
+                      {tpl.stats.taskListCount} {tpl.stats.taskListCount === 1 ? "list" : "lists"}
                     </Badge>
                     <Badge variant="outline">
                       {tpl.stats.taskCount} {tpl.stats.taskCount === 1 ? "task" : "tasks"}
@@ -425,7 +424,10 @@ export function TemplatesDashboard({
                         title="Delete"
                         onClick={() => setDeleteTarget(tpl)}
                       >
-                        <Trash2 className="h-3.5 w-3.5 text-[var(--destructive)]" aria-hidden="true" />
+                        <Trash2
+                          className="h-3.5 w-3.5 text-[var(--destructive)]"
+                          aria-hidden="true"
+                        />
                       </Button>
                     ) : null}
                   </div>

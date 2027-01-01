@@ -6,7 +6,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
     <div
       data-slot="card"
       className={cn(
-        "rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)]",
+        "rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-[var(--shadow-xs)]",
         className,
       )}
       {...props}
@@ -28,7 +28,7 @@ export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHead
   return (
     <h2
       data-slot="card-title"
-      className={cn("text-base font-semibold tracking-tight", className)}
+      className={cn("text-sm font-semibold tracking-tight text-[var(--foreground)]", className)}
       {...props}
     />
   );
@@ -41,7 +41,7 @@ export function CardDescription({
   return (
     <p
       data-slot="card-description"
-      className={cn("text-sm text-[var(--muted-foreground)]", className)}
+      className={cn("text-sm leading-relaxed text-[var(--muted-foreground)]", className)}
       {...props}
     />
   );
@@ -49,4 +49,17 @@ export function CardDescription({
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div data-slot="card-content" className={cn("px-5 pb-5", className)} {...props} />;
+}
+
+export function CardFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      data-slot="card-footer"
+      className={cn(
+        "flex items-center justify-between gap-3 border-t border-[var(--border)] px-5 py-3.5",
+        className,
+      )}
+      {...props}
+    />
+  );
 }

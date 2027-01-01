@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LayoutTemplate } from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
 import { CreateProjectFromTemplateWizard } from "@/features/templates/components/create-project-from-template-wizard";
 import { getWorkspaceTemplate } from "@/features/templates/queries";
 import { getWorkspaceContext, listWorkspaceMembers } from "@/features/workspaces/queries";
@@ -40,23 +41,19 @@ export default async function UseTemplatePage({
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div>
-        <Button asChild variant="ghost" size="sm">
-          <Link href={`/workspaces/${workspaceId}/templates`}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to templates
-          </Link>
-        </Button>
-      </div>
-
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-          Create Project from Template
-        </h1>
-        <p className="text-sm text-[var(--muted-foreground)]">
-          Using <strong>{template.name}</strong> in {ctx.workspace.name}.
-        </p>
-      </div>
+      <PageHeader
+        backLink={
+          <Button asChild variant="ghost" size="sm">
+            <Link href={`/workspaces/${workspaceId}/templates`}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to templates
+            </Link>
+          </Button>
+        }
+        icon={<LayoutTemplate className="h-5 w-5" aria-hidden="true" />}
+        title="Create Project from Template"
+        description={`Using ${template.name} in ${ctx.workspace.name}.`}
+      />
 
       <CreateProjectFromTemplateWizard
         workspaceId={workspaceId}

@@ -11,7 +11,9 @@ describe("Phase 7 planning migration static security invariants (not live Postgr
   it("enables RLS on milestones and task_dependencies and revokes PUBLIC/anon", () => {
     for (const table of ["milestones", "task_dependencies"]) {
       expect(m7).toMatch(new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY;`));
-      expect(m7).toMatch(new RegExp(`REVOKE ALL ON public\\.${table} FROM PUBLIC, anon, authenticated;`));
+      expect(m7).toMatch(
+        new RegExp(`REVOKE ALL ON public\\.${table} FROM PUBLIC, anon, authenticated;`),
+      );
     }
   });
 

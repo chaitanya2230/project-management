@@ -354,7 +354,9 @@ export function TemplateStructureEditor({
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Tasks &amp; subtasks ({tasks.length})</CardTitle>
-          <CardDescription>Define starter tasks, optional parent subtask links, and relative dates.</CardDescription>
+          <CardDescription>
+            Define starter tasks, optional parent subtask links, and relative dates.
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="grid gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-3 sm:grid-cols-6">
@@ -463,7 +465,13 @@ export function TemplateStructureEditor({
               />
             </div>
             <div className="flex items-end sm:col-span-2">
-              <Button type="button" variant="outline" size="sm" className="w-full" onClick={handleAddTask}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={handleAddTask}
+              >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Add task
               </Button>
@@ -473,7 +481,10 @@ export function TemplateStructureEditor({
           {tasks.length > 0 ? (
             <ul className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
               {tasks.map((t) => (
-                <li key={t.key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                <li
+                  key={t.key}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+                >
                   <div className="min-w-0">
                     <p className="font-medium text-[var(--foreground)]">
                       {t.parentKey ? "↳ " : ""}
@@ -482,7 +493,9 @@ export function TemplateStructureEditor({
                     <p className="text-xs text-[var(--muted-foreground)]">
                       {t.listKey ? (listNameByKey.get(t.listKey) ?? "List") : "General"} ·{" "}
                       {TASK_STATUS_LABELS[t.status]} · {TASK_PRIORITY_LABELS[t.priority]}
-                      {t.startDate || t.dueDate ? ` · ${t.startDate ?? "—"} → ${t.dueDate ?? "—"}` : ""}
+                      {t.startDate || t.dueDate
+                        ? ` · ${t.startDate ?? "—"} → ${t.dueDate ?? "—"}`
+                        : ""}
                     </p>
                   </div>
                   <Button
@@ -542,7 +555,9 @@ export function TemplateStructureEditor({
                       variant="ghost"
                       size="icon"
                       aria-label={`Remove milestone ${m.title}`}
-                      onClick={() => setMilestones((prev) => prev.filter((item) => item.key !== m.key))}
+                      onClick={() =>
+                        setMilestones((prev) => prev.filter((item) => item.key !== m.key))
+                      }
                     >
                       <Trash2 className="h-4 w-4 text-[var(--destructive)]" aria-hidden="true" />
                     </Button>
@@ -609,7 +624,10 @@ export function TemplateStructureEditor({
                       aria-label="Remove dependency"
                       onClick={() => setDependencies((prev) => prev.filter((_, i) => i !== idx))}
                     >
-                      <Trash2 className="h-3.5 w-3.5 text-[var(--destructive)]" aria-hidden="true" />
+                      <Trash2
+                        className="h-3.5 w-3.5 text-[var(--destructive)]"
+                        aria-hidden="true"
+                      />
                     </Button>
                   </li>
                 ))}

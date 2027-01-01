@@ -16,6 +16,7 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       title={isDark ? "Switch to light theme" : "Switch to dark theme"}
+      className="text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
     >
       {isDark ? (
         <Sun className="h-4 w-4" aria-hidden="true" />

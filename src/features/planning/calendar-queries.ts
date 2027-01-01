@@ -41,7 +41,9 @@ export async function listProjectCalendarBundle(
 
   let msQuery = supabase
     .from("milestones")
-    .select("id, workspace_id, project_id, title, description, due_date, status, projects(name, status)")
+    .select(
+      "id, workspace_id, project_id, title, description, due_date, status, projects(name, status)",
+    )
     .eq("workspace_id", workspaceId)
     .order("due_date", { ascending: true })
     .limit(200);

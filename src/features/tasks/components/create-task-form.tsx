@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
 const INITIAL_STATE: TaskFormState = { status: "idle" };
 
@@ -30,9 +32,6 @@ interface CreateTaskFormProps {
   defaultProjectId?: string;
 }
 
-const selectClasses =
-  "flex h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] disabled:cursor-not-allowed disabled:opacity-50";
-
 export function CreateTaskForm({
   workspaceId,
   projects,
@@ -48,16 +47,18 @@ export function CreateTaskForm({
 
   if (!open) {
     return (
-      <Button type="button" size="sm" onClick={() => setOpen(true)}>
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        New task
-      </Button>
+      <div>
+        <Button type="button" size="sm" onClick={() => setOpen(true)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New task
+        </Button>
+      </div>
     );
   }
 
   return (
-    <Card className="w-full">
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
+    <Card className="tb-animate-in w-full border-[var(--primary-border)]">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
         <div>
           <CardTitle className="text-base">Create task</CardTitle>
           <CardDescription>
@@ -75,7 +76,7 @@ export function CreateTaskForm({
           <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-5">
         <form action={formAction} noValidate className="flex flex-col gap-4">
           <input type="hidden" name="workspaceId" value={workspaceId} />
 
@@ -109,78 +110,59 @@ export function CreateTaskForm({
             ) : null}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             {defaultProjectId ? (
               <input type="hidden" name="projectId" value={defaultProjectId} />
             ) : (
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="task-project">Project</Label>
-                <select
+                <Select
                   id="task-project"
                   name="projectId"
                   defaultValue={projects[0]?.id}
                   disabled={isPending}
-                  className={selectClasses}
                 >
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             )}
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="task-status">Status</Label>
-              <select
-                id="task-status"
-                name="status"
-                defaultValue="todo"
-                disabled={isPending}
-                className={selectClasses}
-              >
+              <Select id="task-status" name="status" defaultValue="todo" disabled={isPending}>
                 {TASK_STATUSES.map((s) => (
                   <option key={s} value={s}>
                     {TASK_STATUS_LABELS[s]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="task-priority">Priority</Label>
-              <select
-                id="task-priority"
-                name="priority"
-                defaultValue="medium"
-                disabled={isPending}
-                className={selectClasses}
-              >
+              <Select id="task-priority" name="priority" defaultValue="medium" disabled={isPending}>
                 {TASK_PRIORITIES.map((p) => (
                   <option key={p} value={p}>
                     {TASK_PRIORITY_LABELS[p]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="task-assignee">Assignee</Label>
-              <select
-                id="task-assignee"
-                name="assigneeId"
-                defaultValue=""
-                disabled={isPending}
-                className={selectClasses}
-              >
+              <Select id="task-assignee" name="assigneeId" defaultValue="" disabled={isPending}>
                 <option value="">Unassigned</option>
                 {members.map((m) => (
                   <option key={m.userId} value={m.userId}>
                     {m.displayName}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -191,18 +173,17 @@ export function CreateTaskForm({
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="task-description">Description (optional)</Label>
-            <textarea
+            <Textarea
               id="task-description"
               name="description"
               rows={2}
               maxLength={5000}
               disabled={isPending}
               placeholder="Add acceptance criteria or helpful context."
-              className="flex w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <Button type="submit" disabled={isPending}>
               {isPending ? (
                 <>
@@ -219,7 +200,7 @@ export function CreateTaskForm({
               disabled={isPending}
               onClick={() => setOpen(false)}
             >
-              Close
+              Cancel
             </Button>
           </div>
         </form>

@@ -3,19 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors",
+  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] leading-4 font-medium whitespace-nowrap transition-colors",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-[var(--primary-subtle)] text-[var(--primary)]",
+        default: "border-[var(--primary-border)] bg-[var(--primary-subtle)] text-[var(--primary)]",
         secondary:
-          "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--muted-foreground)]",
-        outline: "border-[var(--border)] bg-transparent text-[var(--foreground)]",
-        warning:
-          "border-transparent bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-        success:
-          "border-transparent bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
-        destructive: "border-transparent bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+          "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--foreground-secondary)]",
+        outline: "border-[var(--border)] bg-[var(--surface)] text-[var(--muted-foreground)]",
+        warning: "border-[var(--warning-border)] bg-[var(--warning-subtle)] text-[var(--warning)]",
+        success: "border-[var(--success-border)] bg-[var(--success-subtle)] text-[var(--success)]",
+        destructive:
+          "border-[var(--destructive-border)] bg-[var(--destructive-subtle)] text-[var(--destructive)]",
+        info: "border-[var(--info-border)] bg-[var(--info-subtle)] text-[var(--info)]",
       },
     },
     defaultVariants: {

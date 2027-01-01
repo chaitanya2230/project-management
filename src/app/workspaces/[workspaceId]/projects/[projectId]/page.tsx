@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FolderKanban, LayoutTemplate } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Circle,
+  Clock,
+  FolderKanban,
+  LayoutTemplate,
+} from "lucide-react";
 import { ProjectDetailControls } from "@/features/projects/components/project-detail-controls";
 import { ProjectSubNav } from "@/features/projects/components/project-sub-nav";
 import { getWorkspaceProject } from "@/features/projects/queries";
@@ -13,9 +21,10 @@ import { getTaskCounts, listTasksForBoard, listWorkspaceTasks } from "@/features
 import { parseTaskFilters } from "@/features/tasks/schemas";
 import { getWorkspaceContext, listWorkspaceMembers } from "@/features/workspaces/queries";
 import { canCreateTask, canDeleteProject, canEditProject } from "@/lib/auth/permissions";
+import { PageHeader } from "@/components/shared/page-header";
+import { StatCard } from "@/components/shared/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata: Metadata = {
   title: "Project Overview",
@@ -56,38 +65,31 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
   });
   const canDelete = canDeleteProject(ctx.workspace.role);
   const showCreateTask = canCreateTask(ctx.workspace.role) && project.status === "active";
+  const completionPct = counts.total > 0 ? Math.round((counts.done / counts.total) * 100) : 0;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <div>
-        <Button asChild variant="ghost" size="sm">
-          <Link href={`/workspaces/${workspaceId}/projects`}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to projects
-          </Link>
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--primary-subtle)] text-[var(--primary)]">
-            <FolderKanban className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-              {project.name}
-            </h1>
-            <p className="text-sm text-[var(--muted-foreground)]">
-              {project.description ?? "No description provided."}
-            </p>
-            <p className="text-xs text-[var(--muted-foreground)]">
-              Created by {project.creatorName}
-              {project.status === "archived" ? " · Archived (tasks are read-only)" : ""}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {canCreateTask(ctx.workspace.role) ? (
+      <PageHeader
+        backLink={
+          <Button asChild variant="ghost" size="sm">
+            <Link href={`/workspaces/${workspaceId}/projects`}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to projects
+            </Link>
+          </Button>
+        }
+        icon={<FolderKanban className="h-5 w-5" aria-hidden="true" />}
+        title={project.name}
+        description={`${project.description ?? "No description provided."} · Created by ${project.creatorName}${
+          project.status === "archived" ? " · Archived (read-only)" : ""
+        }`}
+        badge={
+          <Badge variant={project.status === "active" ? "success" : "outline"}>
+            {project.status === "active" ? "Active" : "Archived"}
+          </Badge>
+        }
+        actions={
+          canCreateTask(ctx.workspace.role) ? (
             <Button asChild variant="outline" size="sm">
               <Link
                 href={`/workspaces/${workspaceId}/templates?create=1&mode=from_project&projectId=${project.id}`}
@@ -96,12 +98,9 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
                 Save as template
               </Link>
             </Button>
-          ) : null}
-          <Badge variant={project.status === "active" ? "secondary" : "outline"}>
-            {project.status === "active" ? "Active" : "Archived"}
-          </Badge>
-        </div>
-      </div>
+          ) : null
+        }
+      />
 
       <ProjectSubNav
         workspaceId={workspaceId}
@@ -110,32 +109,31 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="py-4">
-            <p className="text-xs text-[var(--muted-foreground)]">To Do</p>
-            <CardTitle className="text-2xl">{counts.todo}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="py-4">
-            <p className="text-xs text-[var(--muted-foreground)]">In Progress</p>
-            <CardTitle className="text-2xl">{counts.inProgress}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="py-4">
-            <p className="text-xs text-[var(--muted-foreground)]">Done</p>
-            <CardTitle className="text-2xl">{counts.done}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="py-4">
-            <p className="text-xs text-[var(--muted-foreground)]">Overdue</p>
-            <CardTitle className={`text-2xl ${counts.overdue > 0 ? "text-[var(--destructive)]" : ""}`}>
-              {counts.overdue}
-            </CardTitle>
-          </CardHeader>
-        </Card>
+        <StatCard
+          label="To Do"
+          value={counts.todo}
+          tone="default"
+          icon={<Circle className="h-4 w-4" aria-hidden="true" />}
+        />
+        <StatCard
+          label="In Progress"
+          value={counts.inProgress}
+          tone="info"
+          icon={<Clock className="h-4 w-4" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Done"
+          value={counts.done}
+          tone="success"
+          hint={counts.total > 0 ? `${completionPct}%` : undefined}
+          icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Overdue"
+          value={counts.overdue}
+          tone="destructive"
+          icon={<AlertCircle className="h-4 w-4" aria-hidden="true" />}
+        />
       </div>
 
       {showCreateTask ? (

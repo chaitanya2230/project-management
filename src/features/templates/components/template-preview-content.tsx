@@ -41,7 +41,10 @@ export function TemplatePreviewContent({ template }: TemplatePreviewContentProps
   const renderTaskTree = (task: (typeof payload.tasks)[number], depth = 0) => {
     const children = subtasksByParent.get(task.key) ?? [];
     return (
-      <li key={task.key} className={depth > 0 ? "mt-1.5 ml-5 border-l border-[var(--border)] pl-3" : ""}>
+      <li
+        key={task.key}
+        className={depth > 0 ? "mt-1.5 ml-5 border-l border-[var(--border)] pl-3" : ""}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm">
           <div className="min-w-0">
             <p className="font-medium text-[var(--foreground)]">{task.title}</p>
@@ -78,7 +81,9 @@ export function TemplatePreviewContent({ template }: TemplatePreviewContentProps
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
             Task lists
           </p>
-          <p className="mt-1 text-lg font-semibold text-[var(--foreground)]">{stats.taskListCount}</p>
+          <p className="mt-1 text-lg font-semibold text-[var(--foreground)]">
+            {stats.taskListCount}
+          </p>
         </div>
         <div className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-3">
           <p className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
@@ -99,7 +104,9 @@ export function TemplatePreviewContent({ template }: TemplatePreviewContentProps
             <Flag className="h-3.5 w-3.5" aria-hidden="true" />
             Milestones
           </p>
-          <p className="mt-1 text-lg font-semibold text-[var(--foreground)]">{stats.milestoneCount}</p>
+          <p className="mt-1 text-lg font-semibold text-[var(--foreground)]">
+            {stats.milestoneCount}
+          </p>
         </div>
         <div className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-3">
           <p className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
@@ -173,7 +180,9 @@ export function TemplatePreviewContent({ template }: TemplatePreviewContentProps
           <h3 className="text-sm font-semibold text-[var(--foreground)]">
             {payload.taskLists.length > 0 ? "General Tasks" : "Tasks"}
           </h3>
-          <ul className="flex flex-col gap-2">{ungroupedRootTasks.map((t) => renderTaskTree(t))}</ul>
+          <ul className="flex flex-col gap-2">
+            {ungroupedRootTasks.map((t) => renderTaskTree(t))}
+          </ul>
         </section>
       ) : null}
 
@@ -182,7 +191,10 @@ export function TemplatePreviewContent({ template }: TemplatePreviewContentProps
           <h3 className="text-sm font-semibold text-[var(--foreground)]">Milestones</h3>
           <ul className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)] bg-[var(--surface)]">
             {payload.milestones.map((ms) => (
-              <li key={ms.key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+              <li
+                key={ms.key}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+              >
                 <div>
                   <p className="font-medium text-[var(--foreground)]">{ms.title}</p>
                   {ms.description ? (

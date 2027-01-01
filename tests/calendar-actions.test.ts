@@ -49,7 +49,9 @@ describe("calendar event server action authorization boundaries", () => {
         return {
           select: () => ({
             eq: () => ({
-              eq: () => ({ maybeSingle: async () => ({ data: { status: "active" }, error: null }) }),
+              eq: () => ({
+                maybeSingle: async () => ({ data: { status: "active" }, error: null }),
+              }),
             }),
           }),
         };
@@ -96,7 +98,9 @@ describe("calendar event server action authorization boundaries", () => {
         return {
           select: () => ({
             eq: () => ({
-              eq: () => ({ maybeSingle: async () => ({ data: { status: "active" }, error: null }) }),
+              eq: () => ({
+                maybeSingle: async () => ({ data: { status: "active" }, error: null }),
+              }),
             }),
           }),
         };
@@ -144,7 +148,9 @@ describe("calendar event server action authorization boundaries", () => {
         return {
           select: () => ({
             eq: () => ({
-              eq: () => ({ maybeSingle: async () => ({ data: { status: "active" }, error: null }) }),
+              eq: () => ({
+                maybeSingle: async () => ({ data: { status: "active" }, error: null }),
+              }),
             }),
           }),
         };
@@ -220,7 +226,9 @@ describe("calendar event server action authorization boundaries", () => {
         return {
           select: () => ({
             eq: () => ({
-              eq: () => ({ maybeSingle: async () => ({ data: { status: "archived" }, error: null }) }),
+              eq: () => ({
+                maybeSingle: async () => ({ data: { status: "archived" }, error: null }),
+              }),
             }),
           }),
         };

@@ -10,9 +10,10 @@ import {
 } from "@/features/workspaces/actions";
 import type { WorkspaceMemberDirectoryItem } from "@/features/workspaces/queries";
 import { RoleBadge } from "@/components/shared/role-badge";
-import { getInitials } from "@/components/layout/sidebar";
+import { UserAvatar } from "@/components/shared/task-indicators";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { canRemoveMember, canTransferOwnership, getAssignableRoles } from "@/lib/auth/permissions";
 import type { WorkspaceRole } from "@/types/domain";
 
@@ -60,16 +61,16 @@ export function MemberManagement({ workspaceId, actorRole, members }: MemberMana
         </Alert>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
+      <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
         <table className="w-full min-w-[540px] border-collapse text-sm">
-          <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-left text-xs font-medium text-[var(--muted-foreground)]">
+          <thead className="border-b border-[var(--border)] bg-[var(--surface-subtle)] text-left text-[11px] font-semibold tracking-wide text-[var(--muted-foreground)] uppercase">
             <tr>
-              <th className="px-4 py-2.5">Member</th>
-              <th className="px-4 py-2.5">Role</th>
-              <th className="px-4 py-2.5 text-right">Actions</th>
+              <th className="px-4 py-3">Member</th>
+              <th className="px-4 py-3">Role</th>
+              <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
+          <tbody className="divide-y divide-[var(--border)]">
             {members.map((member) => {
               const assignable = getAssignableRoles(actorRole, member.role, member.isSelf);
               const removable = canRemoveMember({
@@ -81,18 +82,19 @@ export function MemberManagement({ workspaceId, actorRole, members }: MemberMana
               const isLastOwner = member.role === "owner" && ownerCount <= 1;
 
               return (
-                <tr key={member.userId}>
+                <tr
+                  key={member.userId}
+                  className="transition-colors hover:bg-[var(--surface-subtle)]/70"
+                >
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary-subtle)] text-xs font-semibold text-[var(--primary)]">
-                        {getInitials(member.displayName)}
-                      </span>
+                    <div className="flex items-center gap-3">
+                      <UserAvatar name={member.displayName} size="md" className="h-8 w-8" />
                       <div className="min-w-0">
                         <p className="truncate font-medium text-[var(--foreground)]">
                           {member.displayName}
                           {member.isSelf ? (
-                            <span className="ml-1.5 text-xs font-normal text-[var(--muted-foreground)]">
-                              (you)
+                            <span className="ml-1.5 rounded-md bg-[var(--surface-muted)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted-foreground)]">
+                              You
                             </span>
                           ) : null}
                         </p>
@@ -104,19 +106,20 @@ export function MemberManagement({ workspaceId, actorRole, members }: MemberMana
                       <form action={roleAction} className="flex items-center gap-2">
                         <input type="hidden" name="workspaceId" value={workspaceId} />
                         <input type="hidden" name="userId" value={member.userId} />
-                        <select
+                        <Select
                           name="role"
                           defaultValue={member.role}
                           disabled={rolePending}
                           aria-label={`Change role for ${member.displayName}`}
-                          className="h-8 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-xs font-medium text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                          wrapperClassName="w-fit"
+                          className="h-8 min-w-[104px] rounded-md pr-7 pl-2.5 text-xs font-medium"
                         >
                           {assignable.map((r) => (
                             <option key={r} value={r}>
                               {r.charAt(0).toUpperCase() + r.slice(1)}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                         <Button type="submit" variant="outline" size="sm" disabled={rolePending}>
                           Update
                         </Button>
@@ -161,6 +164,7 @@ export function MemberManagement({ workspaceId, actorRole, members }: MemberMana
                           variant="ghost"
                           size="sm"
                           onClick={() => setConfirmRemoveId(member.userId)}
+                          className="text-[var(--muted-foreground)] hover:text-[var(--destructive)]"
                         >
                           {member.isSelf ? (
                             <>
@@ -187,23 +191,23 @@ export function MemberManagement({ workspaceId, actorRole, members }: MemberMana
       </div>
 
       {canTransferOwnership(actorRole) && transferCandidates.length > 0 ? (
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-4">
-          <div className="mb-3 flex items-center gap-2 text-sm font-medium text-[var(--foreground)]">
+        <div className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-subtle)]/50 p-4">
+          <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]">
             <ShieldAlert className="h-4 w-4 text-[var(--warning)]" aria-hidden="true" />
             Transfer workspace ownership
           </div>
-          <p className="mb-3 text-xs text-[var(--muted-foreground)]">
+          <p className="mb-3.5 text-xs leading-relaxed text-[var(--muted-foreground)]">
             Promotes the selected member to Owner and changes your role to Admin atomically.
           </p>
-          <form action={transferAction} className="flex flex-wrap items-center gap-2">
+          <form action={transferAction} className="flex flex-wrap items-center gap-2.5">
             <input type="hidden" name="workspaceId" value={workspaceId} />
-            <select
+            <Select
               name="newOwnerId"
               aria-label="Select new workspace owner"
               value={confirmTransferId}
               onChange={(e) => setConfirmTransferId(e.target.value)}
               disabled={transferPending}
-              className="h-9 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              wrapperClassName="w-full sm:w-64"
             >
               <option value="">Select a member…</option>
               {transferCandidates.map((m) => (
@@ -211,7 +215,7 @@ export function MemberManagement({ workspaceId, actorRole, members }: MemberMana
                   {m.displayName} ({m.role})
                 </option>
               ))}
-            </select>
+            </Select>
             <Button
               type="submit"
               variant="outline"

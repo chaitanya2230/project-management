@@ -1,5 +1,13 @@
-import { enabledModulesSchema, type TemplatePayload, type TemplateVisibility } from "@/features/templates/schemas";
-import { getTemplateStats, normalizeTemplatePayload, type TemplateStats } from "@/features/templates/utils";
+import {
+  enabledModulesSchema,
+  type TemplatePayload,
+  type TemplateVisibility,
+} from "@/features/templates/schemas";
+import {
+  getTemplateStats,
+  normalizeTemplatePayload,
+  type TemplateStats,
+} from "@/features/templates/utils";
 import { uuidSchema } from "@/features/workspaces/schemas";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -71,9 +79,7 @@ function mapTemplateRow(row: RawTemplateRow): ProjectTemplateItem {
  * Lists project templates visible to the current user inside workspaceId.
  * RLS guarantees private templates are returned strictly to their creator.
  */
-export async function listWorkspaceTemplates(
-  workspaceId: string,
-): Promise<ProjectTemplateItem[]> {
+export async function listWorkspaceTemplates(workspaceId: string): Promise<ProjectTemplateItem[]> {
   if (!uuidSchema.safeParse(workspaceId).success) return [];
 
   const supabase = await createServerSupabaseClient();

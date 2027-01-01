@@ -13,7 +13,9 @@ describe("Phase 4 projects migration static security invariants (not live Postgr
 
   it("enables RLS, revokes PUBLIC/anon, and uses least-privilege column grants", () => {
     expect(m4NoComments).toMatch(/ALTER TABLE public\.projects ENABLE ROW LEVEL SECURITY;/);
-    expect(m4NoComments).toMatch(/REVOKE ALL ON public\.projects FROM PUBLIC, anon, authenticated;/);
+    expect(m4NoComments).toMatch(
+      /REVOKE ALL ON public\.projects FROM PUBLIC, anon, authenticated;/,
+    );
 
     const insertGrant = m4NoComments.match(/GRANT INSERT \(([\s\S]*?)\) ON public\.projects/);
     expect(insertGrant).not.toBeNull();

@@ -8,9 +8,9 @@ import {
 describe("optional AI assistant guardrails", () => {
   it("stays disabled by default without explicit flag and server API key", () => {
     expect(isAiAssistantEnabled({})).toBe(false);
-    expect(isAiAssistantEnabled({ AI_ASSISTANT_ENABLED: "false", AI_PROVIDER_API_KEY: "test" })).toBe(
-      false,
-    );
+    expect(
+      isAiAssistantEnabled({ AI_ASSISTANT_ENABLED: "false", AI_PROVIDER_API_KEY: "test" }),
+    ).toBe(false);
     expect(isAiAssistantEnabled({ AI_ASSISTANT_ENABLED: "true" })).toBe(false);
   });
 

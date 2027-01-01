@@ -238,7 +238,8 @@ export async function createDiscussionAction(
   if (project.status === "archived") return { status: "error", message: MESSAGES.archivedProject };
 
   // Only owner/admin can pin public discussions on creation (authors can pin their own private ones).
-  const allowPin = parsed.data.isPinned && (parsed.data.isPrivate || role === "owner" || role === "admin");
+  const allowPin =
+    parsed.data.isPinned && (parsed.data.isPrivate || role === "owner" || role === "admin");
 
   const { data: created, error } = await supabase
     .from("discussions")
@@ -351,11 +352,16 @@ export async function updateDiscussionAction(
   }
 
   const isAuthor = existing.author_id === user.id;
-  if (parsed.data.isPrivate !== undefined && parsed.data.isPrivate !== existing.is_private && !isAuthor) {
+  if (
+    parsed.data.isPrivate !== undefined &&
+    parsed.data.isPrivate !== existing.is_private &&
+    !isAuthor
+  ) {
     return { status: "error", message: "Only the discussion author can change privacy." };
   }
 
-  const nextPrivate = isAuthor && parsed.data.isPrivate !== undefined ? parsed.data.isPrivate : existing.is_private;
+  const nextPrivate =
+    isAuthor && parsed.data.isPrivate !== undefined ? parsed.data.isPrivate : existing.is_private;
 
   const { data: updated, error } = await supabase
     .from("discussions")
@@ -379,7 +385,12 @@ export async function updateDiscussionAction(
       .from("workspace_members")
       .select("user_id")
       .eq("workspace_id", parsed.data.workspaceId)
-      .in("user_id", parsed.data.participantIds.length > 0 ? parsed.data.participantIds : ["00000000-0000-4000-8000-000000000000"]);
+      .in(
+        "user_id",
+        parsed.data.participantIds.length > 0
+          ? parsed.data.participantIds
+          : ["00000000-0000-4000-8000-000000000000"],
+      );
 
     const desiredIds = new Set(
       (validMembers ?? []).map((m) => m.user_id).filter((id) => id !== user.id),
@@ -416,7 +427,11 @@ export async function updateDiscussionAction(
     }
   }
 
-  revalidateDiscussionPaths(parsed.data.workspaceId, parsed.data.projectId, parsed.data.discussionId);
+  revalidateDiscussionPaths(
+    parsed.data.workspaceId,
+    parsed.data.projectId,
+    parsed.data.discussionId,
+  );
   return { status: "success", message: "Discussion updated." };
 }
 
@@ -476,7 +491,11 @@ export async function toggleDiscussionPinAction(
     return { status: "error", message: MESSAGES.generic };
   }
 
-  revalidateDiscussionPaths(parsed.data.workspaceId, parsed.data.projectId, parsed.data.discussionId);
+  revalidateDiscussionPaths(
+    parsed.data.workspaceId,
+    parsed.data.projectId,
+    parsed.data.discussionId,
+  );
   return { status: "success", message: parsed.data.isPinned ? "Pinned." : "Unpinned." };
 }
 
@@ -536,7 +555,11 @@ export async function moveDiscussionListAction(
     return { status: "error", message: MESSAGES.generic };
   }
 
-  revalidateDiscussionPaths(parsed.data.workspaceId, parsed.data.projectId, parsed.data.discussionId);
+  revalidateDiscussionPaths(
+    parsed.data.workspaceId,
+    parsed.data.projectId,
+    parsed.data.discussionId,
+  );
   return { status: "success", message: "Moved discussion." };
 }
 
@@ -645,7 +668,11 @@ export async function createDiscussionReplyAction(
     body: parsed.data.body,
   });
 
-  revalidateDiscussionPaths(parsed.data.workspaceId, parsed.data.projectId, parsed.data.discussionId);
+  revalidateDiscussionPaths(
+    parsed.data.workspaceId,
+    parsed.data.projectId,
+    parsed.data.discussionId,
+  );
   return { status: "success", message: "Reply posted." };
 }
 
@@ -710,7 +737,11 @@ export async function updateDiscussionReplyAction(
     return { status: "error", message: MESSAGES.generic };
   }
 
-  revalidateDiscussionPaths(parsed.data.workspaceId, parsed.data.projectId, parsed.data.discussionId);
+  revalidateDiscussionPaths(
+    parsed.data.workspaceId,
+    parsed.data.projectId,
+    parsed.data.discussionId,
+  );
   return { status: "success", message: "Reply updated." };
 }
 
@@ -781,6 +812,10 @@ export async function deleteDiscussionReplyAction(
     return { status: "error", message: MESSAGES.generic };
   }
 
-  revalidateDiscussionPaths(parsed.data.workspaceId, parsed.data.projectId, parsed.data.discussionId);
+  revalidateDiscussionPaths(
+    parsed.data.workspaceId,
+    parsed.data.projectId,
+    parsed.data.discussionId,
+  );
   return { status: "success", message: "Reply deleted." };
 }

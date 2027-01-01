@@ -6,7 +6,7 @@ export function Label({ className, ...props }: React.ComponentProps<"label">) {
     <label
       data-slot="label"
       className={cn(
-        "text-sm leading-none font-medium text-[var(--foreground)] peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+        "text-xs leading-none font-medium text-[var(--foreground-secondary)] peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
         className,
       )}
       {...props}

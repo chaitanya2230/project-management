@@ -1,20 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, CalendarDays } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { moveTaskAction } from "@/features/tasks/actions";
 import type { TaskAssigneeOption } from "@/features/tasks/components/create-task-form";
 import { TaskDetailSheet } from "@/features/tasks/components/task-detail-sheet";
 import type { TaskItem } from "@/features/tasks/queries";
-import {
-  getPriorityBadgeClasses,
-  isTaskOverdue,
-  TASK_PRIORITY_LABELS,
-} from "@/features/tasks/utils";
+import { isTaskOverdue } from "@/features/tasks/utils";
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@/lib/constants";
 import { canEditTask } from "@/lib/auth/permissions";
+import {
+  DueDateChip,
+  PriorityBadge,
+  UserAvatar,
+  getStatusMeta,
+} from "@/components/shared/task-indicators";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Select } from "@/components/ui/select";
 import type { TaskStatus, WorkspaceRole } from "@/types/domain";
 
 interface TaskKanbanBoardProps {
@@ -50,10 +52,7 @@ export function TaskKanbanBoard({
 
     setErrorMsg(null);
     const snapshot = tasks;
-    // Optimistic update with rollback on server error
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)),
-    );
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)));
 
     const result = await moveTaskAction({
       workspaceId,
@@ -76,8 +75,9 @@ export function TaskKanbanBoard({
         </Alert>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="flex gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
         {TASK_STATUSES.map((status) => {
+          const meta = getStatusMeta(status);
           const columnTasks = tasks.filter((t) => t.status === status);
           const isDropTarget = dragOverColumn === status;
           return (
@@ -101,28 +101,34 @@ export function TaskKanbanBoard({
                   void moveTask(droppedId, status);
                 }
               }}
-              className={`flex min-h-[16rem] flex-col gap-3 rounded-lg border p-3 transition-colors ${
+              className={`flex min-h-[20rem] min-w-[280px] flex-1 flex-col gap-3 rounded-xl border p-3 transition-colors duration-150 md:min-w-0 ${
                 isDropTarget
-                  ? "border-[var(--primary)] bg-[var(--primary-subtle)]/40"
-                  : "border-[var(--border)] bg-[var(--surface-muted)]"
+                  ? "border-[var(--primary)] bg-[var(--primary-subtle)]/40 ring-1 ring-[var(--primary)]/30"
+                  : "border-[var(--border)] bg-[var(--surface-subtle)]"
               }`}
             >
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-sm font-semibold text-[var(--foreground)]">
-                  {TASK_STATUS_LABELS[status]}
-                </h2>
-                <Badge variant="outline">{columnTasks.length}</Badge>
+                <div className="flex items-center gap-2">
+                  <span className={`h-2 w-2 rounded-full ${meta.dot}`} aria-hidden="true" />
+                  <h2 className="text-[13px] font-semibold text-[var(--foreground)]">
+                    {TASK_STATUS_LABELS[status]}
+                  </h2>
+                </div>
+                <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[var(--muted-foreground)]">
+                  {columnTasks.length}
+                </span>
               </div>
 
               {columnTasks.length === 0 ? (
-                <p className="rounded-md border border-dashed border-[var(--border)] px-3 py-6 text-center text-xs text-[var(--muted-foreground)]">
-                  No tasks
-                </p>
+                <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[var(--border-strong)]/70 px-3 py-8 text-center text-xs text-[var(--muted-foreground)]">
+                  {isDropTarget ? "Drop task here" : "No tasks"}
+                </div>
               ) : (
                 <div className="flex flex-col gap-2.5">
                   {columnTasks.map((task) => {
                     const overdue = isTaskOverdue(task.dueDate, task.status);
                     const readOnly = !allowEdit || task.projectStatus === "archived";
+                    const isDragging = draggedTaskId === task.id;
                     return (
                       <article
                         key={task.id}
@@ -137,51 +143,52 @@ export function TaskKanbanBoard({
                           setDraggedTaskId(null);
                           setDragOverColumn(null);
                         }}
-                        className="flex flex-col gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xs"
+                        className={`flex flex-col gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[var(--shadow-xs)] transition-[border-color,box-shadow,opacity,transform] duration-150 ${
+                          !readOnly
+                            ? "cursor-grab hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-sm)] active:cursor-grabbing"
+                            : ""
+                        } ${isDragging ? "scale-[0.99] opacity-55 ring-1 ring-[var(--primary)]" : ""}`}
                       >
                         <button
                           type="button"
                           onClick={() => setSelectedTask(task)}
-                          className="text-left text-sm font-medium text-[var(--foreground)] hover:text-[var(--primary)] hover:underline"
+                          className="line-clamp-2 cursor-pointer text-left text-[13.5px] leading-snug font-medium text-[var(--foreground)] transition-colors hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded-xs"
                         >
                           {task.title}
                         </button>
 
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                          <span
-                            className={`inline-flex items-center rounded-md border px-1.5 py-0.5 font-medium ${getPriorityBadgeClasses(task.priority)}`}
-                          >
-                            {TASK_PRIORITY_LABELS[task.priority]}
-                          </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <PriorityBadge priority={task.priority} />
                           {task.dueDate ? (
-                            <span
-                              className={`inline-flex items-center gap-1 ${
-                                overdue
-                                  ? "font-medium text-[var(--destructive)]"
-                                  : "text-[var(--muted-foreground)]"
-                              }`}
-                            >
-                              <CalendarDays className="h-3 w-3" aria-hidden="true" />
-                              {task.dueDate}
-                            </span>
+                            <DueDateChip dueDate={task.dueDate} overdue={overdue} />
                           ) : null}
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 pt-1 text-xs text-[var(--muted-foreground)]">
-                          <span className="truncate">{task.assigneeName ?? "Unassigned"}</span>
+                        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/80 pt-2.5">
+                          <div className="flex min-w-0 items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+                            {task.assigneeName ? (
+                              <>
+                                <UserAvatar name={task.assigneeName} size="xs" />
+                                <span className="truncate">{task.assigneeName}</span>
+                              </>
+                            ) : (
+                              <span className="text-[11px]">Unassigned</span>
+                            )}
+                          </div>
                           {!readOnly ? (
-                            <select
+                            <Select
                               aria-label={`Move ${task.title} to column`}
                               value={task.status}
                               onChange={(e) => void moveTask(task.id, e.target.value as TaskStatus)}
-                              className="h-7 rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 text-xs text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                              wrapperClassName="w-fit shrink-0"
+                              className="h-6 rounded-md py-0 pr-6 pl-2 text-[11px]"
                             >
                               {TASK_STATUSES.map((s) => (
                                 <option key={s} value={s}>
                                   {TASK_STATUS_LABELS[s]}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           ) : null}
                         </div>
                       </article>
