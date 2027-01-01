@@ -11,6 +11,7 @@ import {
   CheckSquare,
   FolderKanban,
   LayoutDashboard,
+  LayoutTemplate,
   Settings,
   Users,
 } from "lucide-react";
@@ -267,6 +268,26 @@ export default async function WorkspaceDashboardPage({
             <Button asChild variant="outline" size="sm">
               <Link href={`/workspaces/${workspaceId}/reports`}>
                 Open reports
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <LayoutTemplate className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+              Project Templates
+            </CardTitle>
+            <CardDescription>
+              Reuse task lists, tasks, subtasks, milestones, and schedules across new projects.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/workspaces/${workspaceId}/templates`}>
+                Manage templates
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>

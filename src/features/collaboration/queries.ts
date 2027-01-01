@@ -22,7 +22,13 @@ export interface ActivityFeedItem {
 
 export interface NotificationItem {
   id: string;
-  type: "task_assigned" | "task_comment" | "project_created";
+  type:
+    | "task_assigned"
+    | "task_comment"
+    | "project_created"
+    | "discussion_created"
+    | "discussion_reply"
+    | "discussion_mention";
   title: string;
   linkPath: string | null;
   readAt: string | null;

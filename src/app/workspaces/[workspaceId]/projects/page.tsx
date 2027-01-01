@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, FolderKanban } from "lucide-react";
+import { ArrowRight, FolderKanban, LayoutTemplate } from "lucide-react";
 import { CreateProjectForm } from "@/features/projects/components/create-project-form";
 import { listWorkspaceProjects } from "@/features/projects/queries";
 import { projectStatusFilterSchema } from "@/features/projects/schemas";
@@ -50,6 +50,12 @@ export default async function WorkspaceProjectsPage({
             </p>
           </div>
         </div>
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/workspaces/${workspaceId}/templates`}>
+            <LayoutTemplate className="h-4 w-4" aria-hidden="true" />
+            Project Templates
+          </Link>
+        </Button>
       </div>
 
       {showCreate ? <CreateProjectForm workspaceId={workspaceId} /> : null}

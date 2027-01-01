@@ -12,6 +12,7 @@ export interface Database {
           id: string;
           display_name: string;
           avatar_url: string | null;
+          timezone?: string;
           created_at: string;
           updated_at: string;
         };
@@ -19,12 +20,14 @@ export interface Database {
           id: string;
           display_name: string;
           avatar_url?: string | null;
+          timezone?: string;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           display_name?: string;
           avatar_url?: string | null;
+          timezone?: string;
           updated_at?: string;
         };
         Relationships: [];
@@ -126,6 +129,9 @@ export interface Database {
           name: string;
           description: string | null;
           status: ProjectStatus;
+          color: string | null;
+          enabled_modules: Json;
+          source_template_id: string | null;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -135,12 +141,16 @@ export interface Database {
           workspace_id: string;
           name: string;
           description?: string | null;
+          color?: string | null;
+          enabled_modules?: Json;
           created_by: string | null;
         };
         Update: {
           name?: string;
           description?: string | null;
           status?: ProjectStatus;
+          color?: string | null;
+          enabled_modules?: Json;
         };
         Relationships: [
           {
@@ -157,6 +167,34 @@ export interface Database {
           },
         ];
       };
+      task_lists: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          project_id: string;
+          name: string;
+          description: string | null;
+          position: number;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          project_id: string;
+          name: string;
+          description?: string | null;
+          position?: number;
+          created_by: string | null;
+        };
+        Update: {
+          name?: string;
+          description?: string | null;
+          position?: number;
+        };
+        Relationships: [];
+      };
       tasks: {
         Row: {
           id: string;
@@ -168,7 +206,9 @@ export interface Database {
           priority: TaskPriority;
           position: number;
           assignee_id: string | null;
+          start_date?: string | null;
           due_date: string | null;
+          list_id?: string | null;
           parent_task_id?: string | null;
           milestone_id?: string | null;
           created_by: string | null;
@@ -185,7 +225,11 @@ export interface Database {
           priority?: TaskPriority;
           position?: number;
           assignee_id?: string | null;
+          start_date?: string | null;
           due_date?: string | null;
+          list_id?: string | null;
+          parent_task_id?: string | null;
+          milestone_id?: string | null;
           created_by: string | null;
         };
         Update: {
@@ -195,7 +239,9 @@ export interface Database {
           priority?: TaskPriority;
           position?: number;
           assignee_id?: string | null;
+          start_date?: string | null;
           due_date?: string | null;
+          list_id?: string | null;
           parent_task_id?: string | null;
           milestone_id?: string | null;
         };
@@ -267,7 +313,15 @@ export interface Database {
           workspace_id: string;
           project_id: string | null;
           actor_id: string | null;
-          entity_type: "project" | "task" | "comment" | "attachment" | "member" | "invite";
+          entity_type:
+            | "project"
+            | "task"
+            | "comment"
+            | "attachment"
+            | "member"
+            | "invite"
+            | "discussion"
+            | "discussion_reply";
           entity_id: string;
           action: string;
           metadata: Json;
@@ -295,7 +349,13 @@ export interface Database {
           id: string;
           workspace_id: string;
           user_id: string;
-          type: "task_assigned" | "task_comment" | "project_created";
+          type:
+            | "task_assigned"
+            | "task_comment"
+            | "project_created"
+            | "discussion_created"
+            | "discussion_reply"
+            | "discussion_mention";
           title: string;
           link_path: string | null;
           read_at: string | null;
@@ -419,7 +479,14 @@ export interface Database {
           workspace_id: string;
           name: string;
           description: string | null;
+          category: string;
+          visibility: "private" | "workspace";
+          icon: string | null;
+          color: string | null;
+          usage_count: number;
+          archived_at: string | null;
           task_definitions: Json;
+          template_payload: Json;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -429,14 +496,52 @@ export interface Database {
           workspace_id: string;
           name: string;
           description?: string | null;
+          category?: string;
+          visibility?: "private" | "workspace";
+          icon?: string | null;
+          color?: string | null;
           task_definitions?: Json;
+          template_payload?: Json;
           created_by: string | null;
         };
         Update: {
           name?: string;
           description?: string | null;
+          category?: string;
+          visibility?: "private" | "workspace";
+          icon?: string | null;
+          color?: string | null;
+          archived_at?: string | null;
           task_definitions?: Json;
+          template_payload?: Json;
         };
+        Relationships: [
+          {
+            foreignKeyName: "project_templates_workspace_id_fkey";
+            columns: ["workspace_id"];
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_templates_created_by_fkey";
+            columns: ["created_by"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      project_template_runs: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          template_id: string | null;
+          project_id: string;
+          created_by: string;
+          idempotency_key: string;
+          created_at: string;
+        };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
         Relationships: [];
       };
       saved_views: {
@@ -457,6 +562,229 @@ export interface Database {
         };
         Update: Record<string, never>;
         Relationships: [];
+      };
+      discussion_lists: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          project_id: string;
+          name: string;
+          description: string | null;
+          position: number;
+          archived_at: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          project_id: string;
+          name: string;
+          description?: string | null;
+          position?: number;
+          created_by: string | null;
+        };
+        Update: {
+          name?: string;
+          description?: string | null;
+          position?: number;
+          archived_at?: string | null;
+        };
+        Relationships: [];
+      };
+      discussions: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          project_id: string;
+          list_id: string | null;
+          title: string;
+          body: string;
+          author_id: string | null;
+          is_pinned: boolean;
+          is_private: boolean;
+          archived_at: string | null;
+          reply_count: number;
+          last_activity_at: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          project_id: string;
+          list_id?: string | null;
+          title: string;
+          body: string;
+          author_id: string | null;
+          is_pinned?: boolean;
+          is_private?: boolean;
+        };
+        Update: {
+          list_id?: string | null;
+          title?: string;
+          body?: string;
+          is_pinned?: boolean;
+          is_private?: boolean;
+          archived_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "discussions_author_id_fkey";
+            columns: ["author_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      discussion_members: {
+        Row: {
+          discussion_id: string;
+          workspace_id: string;
+          user_id: string;
+          added_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          discussion_id: string;
+          workspace_id: string;
+          user_id: string;
+          added_by: string | null;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "discussion_members_user_id_fkey";
+            columns: ["user_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      discussion_replies: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          project_id: string;
+          discussion_id: string;
+          author_id: string | null;
+          body: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          project_id: string;
+          discussion_id: string;
+          author_id: string | null;
+          body: string;
+        };
+        Update: {
+          body?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "discussion_replies_author_id_fkey";
+            columns: ["author_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      discussion_reads: {
+        Row: {
+          discussion_id: string;
+          workspace_id: string;
+          user_id: string;
+          last_read_at: string;
+        };
+        Insert: {
+          discussion_id: string;
+          workspace_id: string;
+          user_id: string;
+          last_read_at?: string;
+        };
+        Update: {
+          last_read_at?: string;
+        };
+        Relationships: [];
+      };
+      calendar_events: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          project_id: string;
+          title: string;
+          description: string | null;
+          is_all_day: boolean;
+          start_date: string;
+          end_date: string;
+          start_at: string | null;
+          end_at: string | null;
+          event_timezone: string;
+          location: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          project_id: string;
+          title: string;
+          description?: string | null;
+          is_all_day?: boolean;
+          start_date: string;
+          end_date: string;
+          start_at?: string | null;
+          end_at?: string | null;
+          event_timezone?: string;
+          location?: string | null;
+          created_by: string | null;
+        };
+        Update: {
+          title?: string;
+          description?: string | null;
+          is_all_day?: boolean;
+          start_date?: string;
+          end_date?: string;
+          start_at?: string | null;
+          end_at?: string | null;
+          event_timezone?: string;
+          location?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_created_by_fkey";
+            columns: ["created_by"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      calendar_event_participants: {
+        Row: {
+          event_id: string;
+          workspace_id: string;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: {
+          event_id: string;
+          workspace_id: string;
+          user_id: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "calendar_event_participants_user_id_fkey";
+            columns: ["user_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: Record<string, never>;
@@ -486,6 +814,32 @@ export interface Database {
           role: string | null;
         }[];
       };
+      create_project_from_template: {
+        Args: {
+          p_workspace_id: string;
+          p_template_id: string;
+          p_idempotency_key: string;
+          p_project_name: string;
+          p_project_description?: string | null;
+          p_project_color?: string | null;
+          p_enabled_modules?: Json | null;
+          p_task_lists?: Json;
+          p_milestones?: Json;
+          p_tasks?: Json;
+          p_dependencies?: Json;
+        };
+        Returns: {
+          project_id: string;
+          already_created: boolean;
+        }[];
+      };
+      notify_discussion_mentions: {
+        Args: {
+          p_discussion_id: string;
+          p_mentioned_user_ids: string[];
+        };
+        Returns: number;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -500,6 +854,7 @@ export type WorkspaceInvitePublicRow = Omit<
   "token_hash"
 >;
 export type ProjectRow = Database["public"]["Tables"]["projects"]["Row"];
+export type TaskListRow = Database["public"]["Tables"]["task_lists"]["Row"];
 export type TaskRow = Database["public"]["Tables"]["tasks"]["Row"];
 export type TaskCommentRow = Database["public"]["Tables"]["task_comments"]["Row"];
 export type ActivityEventRow = Database["public"]["Tables"]["activity_events"]["Row"];
@@ -509,4 +864,12 @@ export type MilestoneRow = Database["public"]["Tables"]["milestones"]["Row"];
 export type TaskDependencyRow = Database["public"]["Tables"]["task_dependencies"]["Row"];
 export type TimeEntryRow = Database["public"]["Tables"]["time_entries"]["Row"];
 export type ProjectTemplateRow = Database["public"]["Tables"]["project_templates"]["Row"];
+export type ProjectTemplateRunRow = Database["public"]["Tables"]["project_template_runs"]["Row"];
 export type SavedViewRow = Database["public"]["Tables"]["saved_views"]["Row"];
+export type DiscussionListRow = Database["public"]["Tables"]["discussion_lists"]["Row"];
+export type DiscussionRow = Database["public"]["Tables"]["discussions"]["Row"];
+export type DiscussionMemberRow = Database["public"]["Tables"]["discussion_members"]["Row"];
+export type DiscussionReplyRow = Database["public"]["Tables"]["discussion_replies"]["Row"];
+export type CalendarEventRow = Database["public"]["Tables"]["calendar_events"]["Row"];
+export type CalendarEventParticipantRow =
+  Database["public"]["Tables"]["calendar_event_participants"]["Row"];

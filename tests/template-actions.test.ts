@@ -1,0 +1,276 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createBlankTemplateAction,
+  createProjectFromTemplateAction,
+  deleteTemplateAction,
+  updateTemplateAction,
+} from "@/features/templates/actions";
+
+const WS_ID = "11111111-1111-4111-8111-111111111111";
+const TPL_ID = "22222222-2222-4222-8222-222222222222";
+const USER_ID = "33333333-3333-4333-8333-333333333333";
+const OTHER_USER_ID = "44444444-4444-4444-8444-444444444444";
+const IDEMPOTENCY_KEY = "55555555-5555-4555-8555-555555555555";
+const NEW_PROJECT_ID = "66666666-6666-4666-8666-666666666666";
+
+const mockGetUser = vi.fn();
+const mockFrom = vi.fn();
+const mockRpc = vi.fn();
+const mockRedirect = vi.fn((url: string) => {
+  throw new Error(`NEXT_REDIRECT:${url}`);
+});
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: (url: string) => mockRedirect(url) }));
+vi.mock("@/lib/supabase/server", () => ({
+  createServerSupabaseClient: async () => ({
+    auth: { getUser: mockGetUser },
+    from: mockFrom,
+    rpc: mockRpc,
+  }),
+}));
+
+function makeForm(entries: Record<string, string>) {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(entries)) fd.set(k, v);
+  return fd;
+}
+
+describe("template server action authorization boundaries", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null });
+  });
+
+  it("blocks viewer from creating a template", async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "viewer" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const result = await createBlankTemplateAction(
+      { status: "idle" },
+      makeForm({ workspaceId: WS_ID, name: "Blocked" }),
+    );
+    expect(result.status).toBe("error");
+    expect(result.message).toMatch(/permission/i);
+  });
+
+  it("blocks admin from flipping another creator's workspace template to private", async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "admin" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "project_templates") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: { id: TPL_ID, created_by: OTHER_USER_ID, visibility: "workspace" },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const result = await updateTemplateAction(
+      { status: "idle" },
+      makeForm({
+        workspaceId: WS_ID,
+        templateId: TPL_ID,
+        name: "Renamed",
+        category: "General",
+        visibility: "private",
+      }),
+    );
+    expect(result.status).toBe("error");
+    expect(result.message).toMatch(/creator/i);
+  });
+
+  it("blocks member from deleting another user's workspace template", async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "member" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "project_templates") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: { id: TPL_ID, created_by: OTHER_USER_ID, visibility: "workspace" },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const result = await deleteTemplateAction(
+      { status: "idle" },
+      makeForm({ workspaceId: WS_ID, templateId: TPL_ID }),
+    );
+    expect(result.status).toBe("error");
+    expect(result.message).toMatch(/permission/i);
+  });
+
+  it("blocks using an archived template to create a project", async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "owner" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "project_templates") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: TPL_ID,
+                    workspace_id: WS_ID,
+                    visibility: "workspace",
+                    created_by: USER_ID,
+                    archived_at: "2026-01-01T00:00:00Z",
+                    task_definitions: [],
+                    template_payload: {},
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const result = await createProjectFromTemplateAction({
+      workspaceId: WS_ID,
+      templateId: TPL_ID,
+      idempotencyKey: IDEMPOTENCY_KEY,
+      projectName: "From Archived",
+    });
+    expect(result.status).toBe("error");
+    expect(result.message).toMatch(/archived/i);
+  });
+
+  it("invokes atomic create_project_from_template RPC with sanitized assignees and redirects", async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: (cols: string) => {
+            if (cols === "role") {
+              return {
+                eq: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({ data: { role: "member" }, error: null }),
+                  }),
+                }),
+              };
+            }
+            return {
+              eq: () => ({
+                limit: async () => ({ data: [{ user_id: USER_ID }], error: null }),
+              }),
+            };
+          },
+        };
+      }
+      if (table === "project_templates") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: TPL_ID,
+                    workspace_id: WS_ID,
+                    visibility: "workspace",
+                    created_by: OTHER_USER_ID,
+                    archived_at: null,
+                    task_definitions: [],
+                    template_payload: {
+                      version: 1,
+                      projectDescription: "Desc",
+                      enabledModules: { tasks: true, kanban: true, calendar: true, discussions: true },
+                      taskLists: [],
+                      milestones: [],
+                      dependencies: [],
+                      tasks: [
+                        {
+                          key: "t1",
+                          title: "Task 1",
+                          assigneeId: OTHER_USER_ID, // not in destination workspace mock
+                        },
+                      ],
+                    },
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    mockRpc.mockResolvedValue({
+      data: [{ project_id: NEW_PROJECT_ID, already_created: false }],
+      error: null,
+    });
+
+    await expect(
+      createProjectFromTemplateAction({
+        workspaceId: WS_ID,
+        templateId: TPL_ID,
+        idempotencyKey: IDEMPOTENCY_KEY,
+        projectName: "Fresh Launch",
+        includedTaskKeys: ["t1"],
+        assignmentMode: "preserve",
+      }),
+    ).rejects.toThrow(`NEXT_REDIRECT:/workspaces/${WS_ID}/projects/${NEW_PROJECT_ID}`);
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      "create_project_from_template",
+      expect.objectContaining({
+        p_idempotency_key: IDEMPOTENCY_KEY,
+        p_tasks: expect.arrayContaining([expect.objectContaining({ key: "t1", assigneeId: null })]),
+      }),
+    );
+  });
+});
