@@ -569,7 +569,7 @@ export function ProjectCalendar({
                       key={dateStr}
                       onClick={() => openCreateOnDate(dateStr)}
                       onDragOver={(e) => {
-                        if (projectArchived) return;
+                        if (projectArchived || !draggedItem) return;
                         e.preventDefault();
                         setDragOverDate(dateStr);
                       }}
@@ -577,10 +577,11 @@ export function ProjectCalendar({
                         if (dragOverDate === dateStr) setDragOverDate(null);
                       }}
                       onDrop={(e) => {
+                        if (projectArchived || !draggedItem) return;
                         e.preventDefault();
                         void handleDropOnDate(dateStr, parseDropPayload(e));
                       }}
-                      className={`flex min-h-[6.5rem] flex-col gap-1 p-1.5 transition-colors ${
+                      className={`group flex min-h-[6.5rem] flex-col gap-1 p-1.5 transition-colors ${
                         isDragOver ? "bg-[var(--primary-subtle)]" : "bg-[var(--surface)]"
                       }`}
                     >
@@ -594,6 +595,19 @@ export function ProjectCalendar({
                         >
                           {dayNum}
                         </span>
+                        {allowCreateEvent ? (
+                          <button
+                            type="button"
+                            aria-label={`Add event on ${dateStr}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openCreateOnDate(dateStr);
+                            }}
+                            className="inline-flex h-4 w-4 items-center justify-center rounded text-[var(--muted-foreground)] opacity-0 transition-opacity hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] group-hover:opacity-100"
+                          >
+                            <Plus className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                        ) : null}
                       </div>
                       {cellItems.slice(0, 3).map(renderItemChip)}
                       {cellItems.length > 3 ? (
@@ -631,7 +645,7 @@ export function ProjectCalendar({
                       key={dateStr}
                       onClick={() => openCreateOnDate(dateStr)}
                       onDragOver={(e) => {
-                        if (projectArchived) return;
+                        if (projectArchived || !draggedItem) return;
                         e.preventDefault();
                         setDragOverDate(dateStr);
                       }}
@@ -639,10 +653,11 @@ export function ProjectCalendar({
                         if (dragOverDate === dateStr) setDragOverDate(null);
                       }}
                       onDrop={(e) => {
+                        if (projectArchived || !draggedItem) return;
                         e.preventDefault();
                         void handleDropOnDate(dateStr, parseDropPayload(e));
                       }}
-                      className={`flex min-h-[14rem] flex-col gap-1.5 rounded-md border p-2 ${
+                      className={`group flex min-h-[14rem] flex-col gap-1.5 rounded-md border p-2 ${
                         isDragOver
                           ? "border-[var(--primary)] bg-[var(--primary-subtle)]/40"
                           : "border-[var(--border)] bg-[var(--surface)]"
@@ -655,15 +670,30 @@ export function ProjectCalendar({
                             timeZone: "UTC",
                           })}
                         </span>
-                        <span
-                          className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold ${
-                            isToday
-                              ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
-                              : "text-[var(--foreground)]"
-                          }`}
-                        >
-                          {Number.parseInt(dateStr.slice(-2), 10)}
-                        </span>
+                        <div className="flex items-center gap-1">
+                          {allowCreateEvent ? (
+                            <button
+                              type="button"
+                              aria-label={`Add event on ${dateStr}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openCreateOnDate(dateStr);
+                              }}
+                              className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--muted-foreground)] opacity-0 transition-opacity hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] group-hover:opacity-100"
+                            >
+                              <Plus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                          <span
+                            className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold ${
+                              isToday
+                                ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+                                : "text-[var(--foreground)]"
+                            }`}
+                          >
+                            {Number.parseInt(dateStr.slice(-2), 10)}
+                          </span>
+                        </div>
                       </div>
                       {cellItems.length === 0 ? (
                         <span className="text-[11px] text-[var(--muted-foreground)]">—</span>

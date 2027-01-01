@@ -141,6 +141,21 @@ export function CreateProjectFromTemplateWizard({
     ],
   );
 
+  const collectWithDescendants = (rootKeys: string[]): Set<string> => {
+    const result = new Set(rootKeys);
+    const queue = [...rootKeys];
+    while (queue.length > 0) {
+      const current = queue.pop()!;
+      for (const t of template.payload.tasks) {
+        if (t.parentKey === current && !result.has(t.key)) {
+          result.add(t.key);
+          queue.push(t.key);
+        }
+      }
+    }
+    return result;
+  };
+
   const toggleList = (listKey: string) => {
     const isIncluded = selectedListKeys.includes(listKey);
     const listTaskKeys = template.payload.tasks
@@ -148,8 +163,9 @@ export function CreateProjectFromTemplateWizard({
       .map((t) => t.key);
 
     if (isIncluded) {
+      const toRemove = collectWithDescendants(listTaskKeys);
       setSelectedListKeys((prev) => prev.filter((k) => k !== listKey));
-      setSelectedTaskKeys((prev) => prev.filter((k) => !listTaskKeys.includes(k)));
+      setSelectedTaskKeys((prev) => prev.filter((k) => !toRemove.has(k)));
     } else {
       setSelectedListKeys((prev) => [...prev, listKey]);
       setSelectedTaskKeys((prev) => Array.from(new Set([...prev, ...listTaskKeys])));
@@ -157,9 +173,13 @@ export function CreateProjectFromTemplateWizard({
   };
 
   const toggleTask = (taskKey: string) => {
-    setSelectedTaskKeys((prev) =>
-      prev.includes(taskKey) ? prev.filter((k) => k !== taskKey) : [...prev, taskKey],
-    );
+    setSelectedTaskKeys((prev) => {
+      if (prev.includes(taskKey)) {
+        const toRemove = collectWithDescendants([taskKey]);
+        return prev.filter((k) => !toRemove.has(k));
+      }
+      return [...prev, taskKey];
+    });
   };
 
   const toggleMilestone = (msKey: string) => {

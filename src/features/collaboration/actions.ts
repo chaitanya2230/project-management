@@ -50,6 +50,18 @@ export async function createCommentAction(
     return { status: "error", message: "You do not have permission to comment." };
   }
 
+  const { data: task } = await supabase
+    .from("tasks")
+    .select("id, projects(status)")
+    .eq("id", parsed.data.taskId)
+    .eq("workspace_id", parsed.data.workspaceId)
+    .maybeSingle();
+  if (!task) return { status: "error", message: "Task not found." };
+  const taskProject = task.projects as unknown as { status: string } | null;
+  if (taskProject?.status === "archived") {
+    return { status: "error", message: "This project is archived and read-only." };
+  }
+
   const { error } = await supabase.from("task_comments").insert({
     workspace_id: parsed.data.workspaceId,
     task_id: parsed.data.taskId,
@@ -93,6 +105,20 @@ export async function updateCommentAction(
 
   if (!member || member.role === "viewer") {
     return { status: "error", message: "You do not have permission to edit comments." };
+  }
+
+  const { data: existing } = await supabase
+    .from("task_comments")
+    .select("id, tasks(projects(status))")
+    .eq("id", parsed.data.commentId)
+    .eq("workspace_id", parsed.data.workspaceId)
+    .maybeSingle();
+  if (!existing) {
+    return { status: "error", message: "Comment not found." };
+  }
+  const commentTask = existing.tasks as unknown as { projects: { status: string } | null } | null;
+  if (commentTask?.projects?.status === "archived") {
+    return { status: "error", message: "This project is archived and read-only." };
   }
 
   const { data: updated, error } = await supabase
@@ -142,6 +168,20 @@ export async function deleteCommentAction(
 
   if (!member || member.role === "viewer") {
     return { status: "error", message: "You do not have permission to delete comments." };
+  }
+
+  const { data: existing } = await supabase
+    .from("task_comments")
+    .select("id, tasks(projects(status))")
+    .eq("id", parsed.data.commentId)
+    .eq("workspace_id", parsed.data.workspaceId)
+    .maybeSingle();
+  if (!existing) {
+    return { status: "error", message: "Comment not found." };
+  }
+  const commentTask = existing.tasks as unknown as { projects: { status: string } | null } | null;
+  if (commentTask?.projects?.status === "archived") {
+    return { status: "error", message: "This project is archived and read-only." };
   }
 
   const { data: deleted, error } = await supabase

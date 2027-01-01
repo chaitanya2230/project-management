@@ -109,25 +109,29 @@ export function TemplatesDashboard({
     INITIAL_STATE,
   );
 
+  const [feedback, setFeedback] = React.useState<TemplateActionState>(INITIAL_STATE);
+
   React.useEffect(() => {
+    if (deleteState.status !== "idle") setFeedback(deleteState);
     if (deleteState.status === "success") {
       setDeleteTarget(null);
       router.refresh();
     }
-  }, [deleteState.status, router]);
+  }, [deleteState, router]);
 
   React.useEffect(() => {
-    if (dupState.status === "success" || archiveState.status === "success") {
+    if (dupState.status !== "idle") setFeedback(dupState);
+    if (dupState.status === "success") {
       router.refresh();
     }
-  }, [archiveState.status, dupState.status, router]);
+  }, [dupState, router]);
 
-  const feedback =
-    deleteState.status !== "idle"
-      ? deleteState
-      : archiveState.status !== "idle"
-        ? archiveState
-        : dupState;
+  React.useEffect(() => {
+    if (archiveState.status !== "idle") setFeedback(archiveState);
+    if (archiveState.status === "success") {
+      router.refresh();
+    }
+  }, [archiveState, router]);
 
   const allowCreate = canCreateTemplate(userRole);
 

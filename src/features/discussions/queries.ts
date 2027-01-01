@@ -46,6 +46,8 @@ export interface DiscussionDetailData {
   participantIds: string[];
   participants: { userId: string; displayName: string }[];
   replies: DiscussionReplyItem[];
+  participantsLoadFailed?: boolean;
+  repliesLoadFailed?: boolean;
 }
 
 export async function listDiscussionLists(
@@ -111,7 +113,12 @@ export async function listProjectDiscussions(
       .limit(500),
   ]);
 
-  if (discRes.error || !discRes.data) return [];
+  if (discRes.error || !discRes.data) {
+    if (discRes.error) {
+      console.error("[discussions] failed to list discussions", { code: discRes.error.code });
+    }
+    return [];
+  }
 
   const listNameById = new Map(lists.map((l) => [l.id, l.name]));
   const lastReadByDisc = new Map(
@@ -183,17 +190,32 @@ export async function getDiscussionDetail(
       .limit(300),
     supabase
       .from("discussion_members")
-      .select("user_id, profiles(display_name)")
+      .select("user_id, profiles!discussion_members_user_id_fkey(display_name)")
       .eq("workspace_id", workspaceId)
       .eq("discussion_id", discussionId)
       .limit(100),
     listDiscussionLists(workspaceId, projectId),
   ]);
 
-  if (discRes.error || !discRes.data) return null;
+  if (discRes.error || !discRes.data) {
+    if (discRes.error) {
+      console.error("[discussions] failed to load discussion detail", { code: discRes.error.code });
+    }
+    return null;
+  }
+
+  const repliesLoadFailed = Boolean(repliesRes.error);
+  if (repliesRes.error) {
+    console.error("[discussions] failed to load replies", { code: repliesRes.error.code });
+  }
+
+  const participantsLoadFailed = Boolean(membersRes.error);
+  if (membersRes.error) {
+    console.error("[discussions] failed to load participants", { code: membersRes.error.code });
+  }
 
   // Mark as read for current viewer (best effort; RLS enforces user_id = auth.uid() & access)
-  await supabase.from("discussion_reads").upsert(
+  const { error: readError } = await supabase.from("discussion_reads").upsert(
     {
       discussion_id: discussionId,
       workspace_id: workspaceId,
@@ -202,6 +224,9 @@ export async function getDiscussionDetail(
     },
     { onConflict: "discussion_id,user_id" },
   );
+  if (readError) {
+    console.error("[discussions] failed to mark read", { code: readError.code });
+  }
 
   const row = discRes.data;
   const author = row.profiles as unknown as { display_name: string } | null;
@@ -248,5 +273,7 @@ export async function getDiscussionDetail(
     participantIds: participants.map((p) => p.userId),
     participants,
     replies,
+    participantsLoadFailed,
+    repliesLoadFailed,
   };
 }

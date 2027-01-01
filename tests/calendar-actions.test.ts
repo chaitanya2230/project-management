@@ -183,7 +183,9 @@ describe("calendar event server action authorization boundaries", () => {
             return {
               eq: () => ({
                 eq: () => ({
-                  eq: async () => ({ error: null }),
+                  eq: () => ({
+                    select: async () => ({ data: [{ id: EVENT_ID }], error: null }),
+                  }),
                 }),
               }),
             };
@@ -245,5 +247,65 @@ describe("calendar event server action authorization boundaries", () => {
     });
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error).toMatch(/archived/i);
+  });
+
+  it("returns error when reschedule updates 0 rows due to RLS denial (BUG-003)", async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "owner" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "projects") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { status: "active" }, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "milestones") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: { id: EVENT_ID, due_date: "2026-07-01" },
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+          update: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => ({
+                  select: async () => ({ data: [], error: null }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const res = await rescheduleCalendarItemAction({
+      workspaceId: WS_ID,
+      projectId: PROJECT_ID,
+      kind: "milestone",
+      itemId: EVENT_ID,
+      targetDate: "2026-07-05",
+    });
+    expect(res.ok).toBe(false);
   });
 });

@@ -148,9 +148,9 @@ export async function createTemplateFromProjectAction(
     visibility: formData.get("visibility") ?? "workspace",
     color: formData.get("color") ?? undefined,
     includeAssignees: formData.get("includeAssignees") === "true",
-    includeDates: formData.get("includeDates") !== "false",
-    includeMilestones: formData.get("includeMilestones") !== "false",
-    includeDependencies: formData.get("includeDependencies") !== "false",
+    includeDates: formData.get("includeDates") === "true",
+    includeMilestones: formData.get("includeMilestones") === "true",
+    includeDependencies: formData.get("includeDependencies") === "true",
   });
 
   if (!parsed.success) {
@@ -181,7 +181,15 @@ export async function createTemplateFromProjectAction(
     includeDependencies: parsed.data.includeDependencies,
   });
 
-  if (!snapshot) return { status: "error", message: MESSAGES.projectNotFound };
+  if (!snapshot.ok) {
+    return {
+      status: "error",
+      message:
+        snapshot.reason === "not_found"
+          ? MESSAGES.projectNotFound
+          : "Could not read project structure to build this template. Please try again.",
+    };
+  }
 
   const mirror = buildTaskDefinitionsMirror(snapshot.payload.tasks);
 
@@ -595,6 +603,26 @@ export async function createProjectFromTemplateAction(
 
   const createdProjectId = rpcRows?.[0]?.project_id;
   if (rpcError || !createdProjectId) {
+    if (rpcError) {
+      console.error("[templates] create_project_from_template failed", { code: rpcError.code });
+      if (rpcError.code === "23514") {
+        return {
+          status: "error",
+          message:
+            "Template contains an invalid or circular task/subtask dependency. Edit the template and try again.",
+        };
+      }
+      if (rpcError.code === "42501") {
+        return { status: "error", message: MESSAGES.forbidden };
+      }
+      if (rpcError.code === "22023") {
+        return {
+          status: "error",
+          message:
+            "Template data is invalid or out of bounds (check dates, limits, and archived status).",
+        };
+      }
+    }
     return { status: "error", message: MESSAGES.generic };
   }
 

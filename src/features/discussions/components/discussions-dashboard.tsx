@@ -434,7 +434,16 @@ export function DiscussionsDashboard({
       </div>
 
       {/* Create Discussion Dialog */}
-      <Dialog open={newDiscOpen} onOpenChange={setNewDiscOpen}>
+      <Dialog
+        open={newDiscOpen}
+        onOpenChange={(open) => {
+          setNewDiscOpen(open);
+          if (!open) {
+            setIsPrivate(false);
+            setSelectedParticipants([]);
+          }
+        }}
+      >
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>New discussion</DialogTitle>

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createBlankTemplateAction,
   createProjectFromTemplateAction,
+  createTemplateFromProjectAction,
   deleteTemplateAction,
   updateTemplateAction,
 } from "@/features/templates/actions";
@@ -277,5 +278,266 @@ describe("template server action authorization boundaries", () => {
         p_tasks: expect.arrayContaining([expect.objectContaining({ key: "t1", assigneeId: null })]),
       }),
     );
+  });
+
+  it("treats omitted checkbox inputs as false in createTemplateFromProjectAction (BUG-002)", async () => {
+    const requestedTables: string[] = [];
+    let insertedPayload: Record<string, unknown> | null = null;
+
+    mockFrom.mockImplementation((table: string) => {
+      requestedTables.push(table);
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "owner" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "projects") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: NEW_PROJECT_ID,
+                    description: "Project desc",
+                    color: "#0f6e6e",
+                    enabled_modules: {
+                      tasks: true,
+                      kanban: true,
+                      calendar: true,
+                      discussions: true,
+                    },
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "task_lists") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                order: () => ({
+                  limit: async () => ({ data: [], error: null }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "tasks") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                order: () => ({
+                  limit: async () => ({
+                    data: [
+                      {
+                        id: "77777777-7777-4777-8777-777777777777",
+                        list_id: null,
+                        milestone_id: null,
+                        parent_task_id: null,
+                        title: "Dated task",
+                        description: null,
+                        status: "todo",
+                        priority: "medium",
+                        position: 1000,
+                        start_date: "2027-02-01",
+                        due_date: "2027-02-05",
+                        assignee_id: USER_ID,
+                      },
+                    ],
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "project_templates") {
+        return {
+          insert: (row: { template_payload: Record<string, unknown> }) => {
+            insertedPayload = row.template_payload;
+            return {
+              select: () => ({
+                single: async () => ({ data: { id: TPL_ID }, error: null }),
+              }),
+            };
+          },
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    // Notice includeDates, includeMilestones, includeDependencies, includeAssignees are ALL omitted (unchecked)
+    const res = await createTemplateFromProjectAction(
+      { status: "idle" },
+      makeForm({
+        workspaceId: WS_ID,
+        projectId: NEW_PROJECT_ID,
+        name: "No Dates Blueprint",
+      }),
+    );
+
+    expect(res.status).toBe("success");
+    expect(requestedTables).not.toContain("milestones");
+    expect(requestedTables).not.toContain("task_dependencies");
+    expect(insertedPayload).toMatchObject({
+      milestones: [],
+      dependencies: [],
+      tasks: [
+        expect.objectContaining({
+          title: "Dated task",
+          startDate: null,
+          dueDate: null,
+          assigneeId: null,
+        }),
+      ],
+    });
+  });
+
+  it("fails instead of creating an empty template when a snapshot sub-query errors (BUG-003)", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "owner" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "projects") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: NEW_PROJECT_ID,
+                    description: null,
+                    color: null,
+                    enabled_modules: {},
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "task_lists" || table === "tasks") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                order: () => ({
+                  limit: async () =>
+                    table === "tasks"
+                      ? { data: null, error: { code: "42501" } }
+                      : { data: [], error: null },
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const res = await createTemplateFromProjectAction(
+      { status: "idle" },
+      makeForm({
+        workspaceId: WS_ID,
+        projectId: NEW_PROJECT_ID,
+        name: "Broken Snapshot",
+      }),
+    );
+
+    expect(res.status).toBe("error");
+    expect(res.message).toMatch(/could not read project structure/i);
+    errSpy.mockRestore();
+  });
+
+  it("maps circular dependency RPC errors to an actionable message (BUG-009)", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: (cols: string) =>
+            cols === "role"
+              ? {
+                  eq: () => ({
+                    eq: () => ({
+                      maybeSingle: async () => ({ data: { role: "owner" }, error: null }),
+                    }),
+                  }),
+                }
+              : {
+                  eq: () => ({
+                    limit: async () => ({ data: [{ user_id: USER_ID }], error: null }),
+                  }),
+                },
+        };
+      }
+      if (table === "project_templates") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: TPL_ID,
+                    workspace_id: WS_ID,
+                    visibility: "workspace",
+                    created_by: USER_ID,
+                    archived_at: null,
+                    task_definitions: [],
+                    template_payload: {
+                      version: 1,
+                      projectDescription: null,
+                      enabledModules: {
+                        tasks: true,
+                        kanban: true,
+                        calendar: true,
+                        discussions: true,
+                      },
+                      taskLists: [],
+                      milestones: [],
+                      dependencies: [],
+                      tasks: [],
+                    },
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    mockRpc.mockResolvedValue({ data: null, error: { code: "23514", message: "cycle" } });
+
+    const res = await createProjectFromTemplateAction({
+      workspaceId: WS_ID,
+      templateId: TPL_ID,
+      idempotencyKey: IDEMPOTENCY_KEY,
+      projectName: "Cyclic",
+    });
+    expect(res.status).toBe("error");
+    expect(res.message).toMatch(/circular/i);
+    errSpy.mockRestore();
   });
 });

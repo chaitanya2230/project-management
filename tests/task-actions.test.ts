@@ -190,4 +190,55 @@ describe("task server actions authorization boundaries", () => {
     expect(result.status).toBe("error");
     expect(result.message).toMatch(/permission/i);
   });
+
+  it("returns error when moveTaskAction updates 0 rows due to RLS denial (BUG-003)", async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { role: "member" }, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "tasks") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: TASK_ID,
+                    project_id: PROJECT_ID,
+                    projects: { status: "active" },
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+          update: () => ({
+            eq: () => ({
+              eq: () => ({
+                select: async () => ({ data: [], error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const result = await moveTaskAction({
+      workspaceId: WS_ID,
+      taskId: TASK_ID,
+      status: "done",
+      position: 1000,
+    });
+    expect(result.status).toBe("error");
+    expect(result.message).toMatch(/permission/i);
+  });
 });

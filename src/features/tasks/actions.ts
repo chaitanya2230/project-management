@@ -64,6 +64,9 @@ function revalidateTaskViews(workspaceId: string, projectId: string) {
   revalidatePath(`/workspaces/${workspaceId}/dashboard`);
   revalidatePath(`/workspaces/${workspaceId}/tasks`);
   revalidatePath(`/workspaces/${workspaceId}/projects/${projectId}`);
+  revalidatePath(`/workspaces/${workspaceId}/projects/${projectId}/calendar`);
+  revalidatePath(`/workspaces/${workspaceId}/calendar`);
+  revalidatePath(`/workspaces/${workspaceId}/reports`);
 }
 
 export async function createTaskAction(
@@ -206,7 +209,7 @@ export async function updateTaskAction(
     if (!valid) return { status: "error", message: MESSAGES.invalidAssignee };
   }
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("tasks")
     .update({
       title: parsed.data.title,
@@ -217,9 +220,11 @@ export async function updateTaskAction(
       due_date: parsed.data.dueDate,
     })
     .eq("id", parsed.data.taskId)
-    .eq("workspace_id", parsed.data.workspaceId);
+    .eq("workspace_id", parsed.data.workspaceId)
+    .select("id");
 
   if (error) return { status: "error", message: MESSAGES.generic };
+  if (!updated || updated.length === 0) return { status: "error", message: MESSAGES.forbidden };
 
   revalidateTaskViews(parsed.data.workspaceId, task.project_id);
   return { status: "success", message: "Task updated." };
@@ -271,13 +276,15 @@ export async function moveTaskAction(input: {
     targetPosition = computeNextPosition((existingPositions ?? []).map((r) => r.position));
   }
 
-  const { error } = await supabase
+  const { data: moved, error } = await supabase
     .from("tasks")
     .update({ status: parsed.data.status, position: targetPosition })
     .eq("id", parsed.data.taskId)
-    .eq("workspace_id", parsed.data.workspaceId);
+    .eq("workspace_id", parsed.data.workspaceId)
+    .select("id");
 
   if (error) return { status: "error", message: MESSAGES.generic };
+  if (!moved || moved.length === 0) return { status: "error", message: MESSAGES.forbidden };
 
   revalidateTaskViews(parsed.data.workspaceId, task.project_id);
   return { status: "success", message: "Task moved." };
@@ -329,13 +336,15 @@ export async function deleteTaskAction(
     return { status: "error", message: MESSAGES.forbidden };
   }
 
-  const { error } = await supabase
+  const { data: deleted, error } = await supabase
     .from("tasks")
     .delete()
     .eq("id", parsed.data.taskId)
-    .eq("workspace_id", parsed.data.workspaceId);
+    .eq("workspace_id", parsed.data.workspaceId)
+    .select("id");
 
   if (error) return { status: "error", message: MESSAGES.generic };
+  if (!deleted || deleted.length === 0) return { status: "error", message: MESSAGES.forbidden };
 
   revalidateTaskViews(parsed.data.workspaceId, task.project_id);
   return { status: "success", message: "Task deleted." };

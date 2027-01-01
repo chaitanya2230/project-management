@@ -109,6 +109,21 @@ export async function updateMilestoneStatusAction(
     return { status: "error", message: "You do not have permission to update milestones." };
   }
 
+  const { data: existingMs } = await supabase
+    .from("milestones")
+    .select("id, project_id, projects(status)")
+    .eq("id", parsed.data.milestoneId)
+    .eq("workspace_id", parsed.data.workspaceId)
+    .maybeSingle();
+
+  if (!existingMs) {
+    return { status: "error", message: "Milestone not found or permission denied." };
+  }
+  const msProject = existingMs.projects as unknown as { status: string } | null;
+  if (msProject?.status === "archived") {
+    return { status: "error", message: "This project is archived and read-only." };
+  }
+
   const { data: updated, error } = await supabase
     .from("milestones")
     .update({ status: parsed.data.status })
@@ -122,6 +137,9 @@ export async function updateMilestoneStatusAction(
   }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
+  revalidatePath(
+    `/workspaces/${parsed.data.workspaceId}/projects/${existingMs.project_id}/calendar`,
+  );
   return { status: "success", message: "Milestone updated." };
 }
 
@@ -154,6 +172,21 @@ export async function deleteMilestoneAction(
     return { status: "error", message: "Only owners and admins can delete milestones." };
   }
 
+  const { data: existingMs } = await supabase
+    .from("milestones")
+    .select("id, project_id, projects(status)")
+    .eq("id", parsed.data.milestoneId)
+    .eq("workspace_id", parsed.data.workspaceId)
+    .maybeSingle();
+
+  if (!existingMs) {
+    return { status: "error", message: "Milestone not found or permission denied." };
+  }
+  const msProject = existingMs.projects as unknown as { status: string } | null;
+  if (msProject?.status === "archived") {
+    return { status: "error", message: "This project is archived and read-only." };
+  }
+
   const { data: deleted, error } = await supabase
     .from("milestones")
     .delete()
@@ -167,6 +200,9 @@ export async function deleteMilestoneAction(
   }
 
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
+  revalidatePath(
+    `/workspaces/${parsed.data.workspaceId}/projects/${existingMs.project_id}/calendar`,
+  );
   return { status: "success", message: "Milestone deleted." };
 }
 
@@ -267,6 +303,28 @@ export async function removeDependencyAction(
     return { status: "error", message: "You do not have permission to remove dependencies." };
   }
 
+  const { data: existingDep } = await supabase
+    .from("task_dependencies")
+    .select("id, project_id")
+    .eq("id", parsed.data.dependencyId)
+    .eq("workspace_id", parsed.data.workspaceId)
+    .maybeSingle();
+
+  if (!existingDep) {
+    return { status: "error", message: "Dependency not found or permission denied." };
+  }
+
+  const { data: depProject } = await supabase
+    .from("projects")
+    .select("status")
+    .eq("id", existingDep.project_id)
+    .eq("workspace_id", parsed.data.workspaceId)
+    .maybeSingle();
+
+  if (depProject?.status === "archived") {
+    return { status: "error", message: "This project is archived and read-only." };
+  }
+
   const { data: deleted, error } = await supabase
     .from("task_dependencies")
     .delete()
@@ -283,6 +341,7 @@ export async function removeDependencyAction(
   revalidatePath(`/workspaces/${parsed.data.workspaceId}/calendar`);
   if (deletedProjectId) {
     revalidatePath(`/workspaces/${parsed.data.workspaceId}/projects/${deletedProjectId}`);
+    revalidatePath(`/workspaces/${parsed.data.workspaceId}/projects/${deletedProjectId}/calendar`);
   }
   return { status: "success", message: "Dependency removed." };
 }
