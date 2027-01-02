@@ -6,11 +6,14 @@ import { TaskListTable } from "@/features/tasks/components/task-list-table";
 import type { TaskItem } from "@/features/tasks/queries";
 
 const mockUpdateOwnerFields = vi.fn<
-  (input: unknown) => Promise<{ status: "success" }>
+  (input: unknown) => Promise<{ status: "success" | "error"; message?: string }>
 >(async () => ({ status: "success" }));
 const mockMoveTask = vi.fn<(input: unknown) => Promise<{ status: "success" }>>(async () => ({
   status: "success",
 }));
+const mockDeleteTask = vi.fn<
+  (prev: unknown, formData: FormData) => Promise<{ status: "success"; message?: string }>
+>(async () => ({ status: "success", message: "Task deleted." }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/workspaces/11111111-1111-4111-8111-111111111111/tasks",
@@ -21,7 +24,7 @@ vi.mock("@/features/tasks/actions", () => ({
   updateTaskOwnerFieldsAction: (input: unknown) => mockUpdateOwnerFields(input),
   moveTaskAction: (input: unknown) => mockMoveTask(input),
   updateTaskAction: vi.fn(async () => ({ status: "idle" })),
-  deleteTaskAction: vi.fn(async () => ({ status: "idle" })),
+  deleteTaskAction: (prev: unknown, formData: FormData) => mockDeleteTask(prev, formData),
 }));
 
 const WS_ID = "11111111-1111-4111-8111-111111111111";
@@ -171,5 +174,108 @@ describe("TaskListTable grouped project layout and owner-only inline editing", (
     expect(screen.queryByLabelText("Change priority for Frozen task")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Assign Frozen task")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Change due date for Frozen task")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Delete Frozen task")).not.toBeInTheDocument();
+  });
+
+  it("shows delete action with confirmation dialog for owners and hides it for viewers/other members", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <TaskListTable
+        workspaceId={WS_ID}
+        currentUserId={OWNER_ID}
+        userRole="owner"
+        items={[makeTask("t1", "Task to remove")]}
+        total={1}
+        page={1}
+        members={[{ userId: MEMBER_ID, displayName: "Asha" }]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Delete Task to remove" }));
+    expect(screen.getByText(/permanently deletes/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^delete task$/i }));
+
+    await waitFor(() => {
+      expect(mockDeleteTask).toHaveBeenCalledTimes(1);
+    });
+    const calledForm = mockDeleteTask.mock.calls[0]?.[1];
+    expect(calledForm?.get("taskId")).toBe("t1");
+    expect(calledForm?.get("workspaceId")).toBe(WS_ID);
+    unmount();
+
+    for (const role of ["member", "viewer"] as const) {
+      const view = render(
+        <TaskListTable
+          workspaceId={WS_ID}
+          currentUserId={MEMBER_ID}
+          userRole={role}
+          items={[makeTask("t1", "Other task", { createdBy: OWNER_ID })]}
+          total={1}
+          page={1}
+          members={[{ userId: MEMBER_ID, displayName: "Asha" }]}
+        />,
+      );
+      expect(screen.queryByRole("button", { name: "Delete Other task" })).not.toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it("tracks busy state and optimistic value per row without locking other rows", async () => {
+    const user = userEvent.setup();
+    let resolveFirst!: (val: { status: "success" }) => void;
+    mockUpdateOwnerFields.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+
+    render(
+      <TaskListTable
+        workspaceId={WS_ID}
+        currentUserId={OWNER_ID}
+        userRole="owner"
+        items={[
+          makeTask("t1", "First task", { priority: "low" }),
+          makeTask("t2", "Second task", { priority: "medium" }),
+        ]}
+        total={2}
+        page={1}
+        members={[{ userId: MEMBER_ID, displayName: "Asha" }]}
+      />,
+    );
+
+    const firstSelect = screen.getByLabelText("Change priority for First task") as HTMLSelectElement;
+    const secondSelect = screen.getByLabelText("Change priority for Second task") as HTMLSelectElement;
+
+    await user.selectOptions(firstSelect, "urgent");
+    expect(firstSelect.value).toBe("urgent");
+    expect(firstSelect).toBeDisabled();
+    expect(secondSelect).not.toBeDisabled();
+
+    resolveFirst({ status: "success" });
+    await waitFor(() => {
+      expect(firstSelect).not.toBeDisabled();
+    });
+  });
+
+  it("keeps project groups in deterministic alphabetical order", () => {
+    render(
+      <TaskListTable
+        workspaceId={WS_ID}
+        currentUserId={OWNER_ID}
+        userRole="owner"
+        items={[
+          makeTask("t1", "Z task", { projectId: "p-z", projectName: "Zebra" }),
+          makeTask("t2", "A task", { projectId: "p-a", projectName: "Alpha" }),
+        ]}
+        total={2}
+        page={1}
+        members={[]}
+      />,
+    );
+
+    const links = screen.getAllByRole("link").map((el) => el.textContent);
+    expect(links).toEqual(["Alpha", "Zebra"]);
   });
 });

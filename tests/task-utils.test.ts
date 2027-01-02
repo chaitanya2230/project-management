@@ -26,8 +26,18 @@ describe("task utility helpers", () => {
       { id: "l", priority: "low", createdAt: "2026-01-03T00:00:00Z" },
       { id: "h-old", priority: "high", createdAt: "2026-01-01T00:00:00Z" },
       { id: "h-new", priority: "high", createdAt: "2026-01-04T00:00:00Z" },
+      { id: "h-same-b", priority: "high", createdAt: "2026-01-04T00:00:00Z" },
+      { id: "h-same-a", priority: "high", createdAt: "2026-01-04T00:00:00Z" },
       { id: "u", priority: "urgent", createdAt: "2026-01-01T00:00:00Z" },
     ]);
-    expect(sorted.map((t) => t.id)).toEqual(["u", "h-new", "h-old", "m", "l"]);
+    expect(sorted.map((t) => t.id)).toEqual([
+      "u",
+      "h-new",
+      "h-same-a",
+      "h-same-b",
+      "h-old",
+      "m",
+      "l",
+    ]);
   });
 });

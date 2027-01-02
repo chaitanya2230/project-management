@@ -9,9 +9,12 @@ import {
   ChevronLeft,
   ChevronRight,
   FolderKanban,
+  Loader2,
+  Trash2,
 } from "lucide-react";
 import { moveTaskAction, updateTaskOwnerFieldsAction } from "@/features/tasks/actions";
 import type { TaskAssigneeOption } from "@/features/tasks/components/create-task-form";
+import { DeleteTaskDialog } from "@/features/tasks/components/delete-task-dialog";
 import { TaskDetailSheet } from "@/features/tasks/components/task-detail-sheet";
 import type { TaskItem } from "@/features/tasks/queries";
 import {
@@ -20,7 +23,7 @@ import {
   TASK_PRIORITY_LABELS,
 } from "@/features/tasks/utils";
 import { TASK_PRIORITIES, TASK_STATUSES, TASK_STATUS_LABELS } from "@/lib/constants";
-import { canEditTask, canManageTaskPlanning } from "@/lib/auth/permissions";
+import { canDeleteTask, canEditTask, canManageTaskPlanning } from "@/lib/auth/permissions";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   DueDateChip,
@@ -53,6 +56,10 @@ interface ProjectTaskGroup {
   tasks: TaskItem[];
 }
 
+type TaskInlineOverride = Partial<
+  Pick<TaskItem, "status" | "priority" | "assigneeId" | "assigneeName" | "dueDate">
+>;
+
 const PRIORITY_SELECT_CLASSES: Record<TaskPriority, string> = {
   urgent:
     "border-[var(--destructive-border)] bg-[var(--destructive-subtle)] text-[var(--destructive)]",
@@ -76,7 +83,11 @@ function groupTasksByProject(items: TaskItem[]): ProjectTaskGroup[] {
       });
     }
   }
-  return Array.from(groups.values());
+  return Array.from(groups.values()).sort((a, b) => {
+    const nameDiff = a.projectName.localeCompare(b.projectName);
+    if (nameDiff !== 0) return nameDiff;
+    return a.projectId.localeCompare(b.projectId);
+  });
 }
 
 function InlineDueDateInput({
@@ -150,29 +161,56 @@ export function TaskListTable({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<{ id: string; title: string } | null>(
+    null,
+  );
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-  const [busyTaskId, setBusyTaskId] = React.useState<string | null>(null);
+  const [busyTaskIds, setBusyTaskIds] = React.useState<Record<string, number>>({});
+  const [overrides, setOverrides] = React.useState<Record<string, TaskInlineOverride>>({});
   const allowEdit = canEditTask(userRole);
   const allowOwnerFields = canManageTaskPlanning(userRole);
 
+  const mergedItems = React.useMemo(
+    () =>
+      items.map((item) => {
+        const patch = overrides[item.id];
+        return patch ? { ...item, ...patch } : item;
+      }),
+    [items, overrides],
+  );
+
+  const showActionsColumn = React.useMemo(
+    () =>
+      mergedItems.some(
+        (task) =>
+          task.projectStatus !== "archived" &&
+          canDeleteTask({
+            actorRole: userRole,
+            actorUserId: currentUserId,
+            taskCreatedBy: task.createdBy,
+          }),
+      ),
+    [currentUserId, mergedItems, userRole],
+  );
+
   const selectedTask = React.useMemo(
-    () => (selectedTaskId ? (items.find((t) => t.id === selectedTaskId) ?? null) : null),
-    [items, selectedTaskId],
+    () => (selectedTaskId ? (mergedItems.find((t) => t.id === selectedTaskId) ?? null) : null),
+    [mergedItems, selectedTaskId],
   );
 
   const groups = React.useMemo<ProjectTaskGroup[]>(
     () =>
       showProjectColumn
-        ? groupTasksByProject(items)
+        ? groupTasksByProject(mergedItems)
         : [
             {
-              projectId: items[0]?.projectId ?? "current",
-              projectName: items[0]?.projectName ?? "Project",
-              projectStatus: items[0]?.projectStatus ?? "active",
-              tasks: items,
+              projectId: mergedItems[0]?.projectId ?? "current",
+              projectName: mergedItems[0]?.projectName ?? "Project",
+              projectStatus: mergedItems[0]?.projectStatus ?? "active",
+              tasks: mergedItems,
             },
           ],
-    [items, showProjectColumn],
+    [mergedItems, showProjectColumn],
   );
 
   const totalPages = Math.max(1, Math.ceil(total / TASK_PAGE_SIZE));
@@ -182,15 +220,52 @@ export function TaskListTable({
     return `${pathname}?${next.toString()}`;
   };
 
+  const setTaskBusy = (taskId: string, delta: 1 | -1) => {
+    setBusyTaskIds((prev) => {
+      const nextCount = (prev[taskId] ?? 0) + delta;
+      if (nextCount <= 0) {
+        const next = { ...prev };
+        delete next[taskId];
+        return next;
+      }
+      return { ...prev, [taskId]: nextCount };
+    });
+  };
+
+  const applyOverride = (taskId: string, patch: TaskInlineOverride) => {
+    setOverrides((prev) => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], ...patch },
+    }));
+  };
+
+  const clearOverrideKeys = (taskId: string, keys: (keyof TaskInlineOverride)[]) => {
+    setOverrides((prev) => {
+      const current = prev[taskId];
+      if (!current) return prev;
+      const nextTask = { ...current };
+      for (const k of keys) delete nextTask[k];
+      const next = { ...prev };
+      if (Object.keys(nextTask).length === 0) {
+        delete next[taskId];
+      } else {
+        next[taskId] = nextTask;
+      }
+      return next;
+    });
+  };
+
   const handleStatusChange = async (task: TaskItem, nextStatus: TaskStatus) => {
     setErrorMsg(null);
-    setBusyTaskId(task.id);
+    setTaskBusy(task.id, 1);
+    applyOverride(task.id, { status: nextStatus });
     const result = await moveTaskAction({
       workspaceId,
       taskId: task.id,
       status: nextStatus,
     });
-    setBusyTaskId(null);
+    clearOverrideKeys(task.id, ["status"]);
+    setTaskBusy(task.id, -1);
     if (result.status === "error") {
       setErrorMsg(result.message ?? "Could not update task status.");
     }
@@ -201,13 +276,34 @@ export function TaskListTable({
     patch: { priority?: TaskPriority; assigneeId?: string | null; dueDate?: string | null },
   ): Promise<boolean> => {
     setErrorMsg(null);
-    setBusyTaskId(task.id);
+    const optimisticPatch: TaskInlineOverride = {};
+    const overrideKeys: (keyof TaskInlineOverride)[] = [];
+    if (patch.priority !== undefined) {
+      optimisticPatch.priority = patch.priority;
+      overrideKeys.push("priority");
+    }
+    if (patch.assigneeId !== undefined) {
+      const member = patch.assigneeId
+        ? (members.find((m) => m.userId === patch.assigneeId) ?? null)
+        : null;
+      optimisticPatch.assigneeId = patch.assigneeId;
+      optimisticPatch.assigneeName = member?.displayName ?? null;
+      overrideKeys.push("assigneeId", "assigneeName");
+    }
+    if (patch.dueDate !== undefined) {
+      optimisticPatch.dueDate = patch.dueDate;
+      overrideKeys.push("dueDate");
+    }
+
+    setTaskBusy(task.id, 1);
+    applyOverride(task.id, optimisticPatch);
     const result = await updateTaskOwnerFieldsAction({
       workspaceId,
       taskId: task.id,
       ...patch,
     });
-    setBusyTaskId(null);
+    clearOverrideKeys(task.id, overrideKeys);
+    setTaskBusy(task.id, -1);
     if (result.status === "error") {
       setErrorMsg(result.message ?? "Could not update task.");
       return false;
@@ -263,7 +359,7 @@ export function TaskListTable({
           ) : null}
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[660px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--border)] bg-[var(--surface-subtle)]/70 text-[11px] font-semibold tracking-wide text-[var(--muted-foreground)] uppercase">
                   <th className="px-4 py-2.5">Task</th>
@@ -271,6 +367,11 @@ export function TaskListTable({
                   <th className="px-4 py-2.5">Priority</th>
                   <th className="px-4 py-2.5">Assignee</th>
                   <th className="px-4 py-2.5">Due date</th>
+                  {showActionsColumn ? (
+                    <th className="w-[68px] px-4 py-2.5 text-right">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
@@ -279,20 +380,35 @@ export function TaskListTable({
                   const isArchived = task.projectStatus === "archived";
                   const canEditStatus = allowEdit && !isArchived;
                   const canEditPlanning = allowOwnerFields && !isArchived;
-                  const isBusy = busyTaskId === task.id;
+                  const canDeleteRow =
+                    !isArchived &&
+                    canDeleteTask({
+                      actorRole: userRole,
+                      actorUserId: currentUserId,
+                      taskCreatedBy: task.createdBy,
+                    });
+                  const isBusy = Boolean(busyTaskIds[task.id]);
                   return (
                     <tr
                       key={task.id}
                       className="group transition-colors hover:bg-[var(--surface-subtle)]/80"
                     >
                       <td className="max-w-md px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedTaskId(task.id)}
-                          className="cursor-pointer rounded-sm text-left text-[13.5px] font-medium text-[var(--foreground)] transition-colors hover:text-[var(--primary)] hover:underline focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:outline-none"
-                        >
-                          {task.title}
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTaskId(task.id)}
+                            className="cursor-pointer rounded-sm text-left text-[13.5px] font-medium text-[var(--foreground)] transition-colors hover:text-[var(--primary)] hover:underline focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:outline-none"
+                          >
+                            {task.title}
+                          </button>
+                          {isBusy ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--muted-foreground)]"
+                              aria-label={`Saving ${task.title}`}
+                            />
+                          ) : null}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         {canEditStatus ? (
@@ -300,7 +416,9 @@ export function TaskListTable({
                             aria-label={`Change status for ${task.title}`}
                             disabled={isBusy}
                             value={task.status}
-                            onChange={(e) => handleStatusChange(task, e.target.value as TaskStatus)}
+                            onChange={(e) =>
+                              void handleStatusChange(task, e.target.value as TaskStatus)
+                            }
                             wrapperClassName="w-fit"
                             className="h-7 min-w-[116px] rounded-md pr-7 pl-2 text-xs font-medium"
                           >
@@ -390,6 +508,23 @@ export function TaskListTable({
                           <span className="text-xs text-[var(--muted-foreground)]">—</span>
                         )}
                       </td>
+                      {showActionsColumn ? (
+                        <td className="px-4 py-3 text-right">
+                          {canDeleteRow ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              disabled={isBusy}
+                              aria-label={`Delete ${task.title}`}
+                              onClick={() => setDeleteTarget({ id: task.id, title: task.title })}
+                              className="h-7 w-7 text-[var(--muted-foreground)] hover:bg-[var(--destructive-subtle)] hover:text-[var(--destructive)]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          ) : null}
+                        </td>
+                      ) : null}
                     </tr>
                   );
                 })}
@@ -436,6 +571,18 @@ export function TaskListTable({
         currentUserId={currentUserId}
         userRole={userRole}
         members={members}
+      />
+
+      <DeleteTaskDialog
+        key={deleteTarget?.id ?? "none-delete"}
+        workspaceId={workspaceId}
+        task={deleteTarget}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setDeleteTarget(null);
+        }}
+        onDeleted={(deletedId) => {
+          if (selectedTaskId === deletedId) setSelectedTaskId(null);
+        }}
       />
     </div>
   );

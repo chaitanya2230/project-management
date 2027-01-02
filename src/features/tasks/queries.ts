@@ -133,8 +133,13 @@ export async function listWorkspaceTasks(
 
   // Text column order in Postgres is alphabetical, not urgency-ranked.
   // For priority_desc, sort by TASK_PRIORITY_RANK before paginating accurately.
+  // Always include immutable `id` as final tie-breaker so Postgres MVCC row updates
+  // never reshuffle rows created in the same transaction (e.g., from templates).
   if (filters.sort === "priority_desc") {
-    const { data, count, error } = await query.order("created_at", { ascending: false }).limit(500);
+    const { data, count, error } = await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .limit(500);
     if (error || !data) return { items: [], total: 0 };
 
     const mapped = data.map((row) => mapTaskRow(row as Parameters<typeof mapTaskRow>[0]));
@@ -147,13 +152,15 @@ export async function listWorkspaceTasks(
 
   switch (filters.sort) {
     case "due_asc":
-      query = query.order("due_date", { ascending: true, nullsFirst: false });
+      query = query
+        .order("due_date", { ascending: true, nullsFirst: false })
+        .order("id", { ascending: true });
       break;
     case "title_asc":
-      query = query.order("title", { ascending: true });
+      query = query.order("title", { ascending: true }).order("id", { ascending: true });
       break;
     default:
-      query = query.order("created_at", { ascending: false });
+      query = query.order("created_at", { ascending: false }).order("id", { ascending: true });
       break;
   }
 
@@ -181,6 +188,7 @@ export async function listTasksForBoard(
     .eq("workspace_id", workspaceId)
     .order("position", { ascending: true })
     .order("created_at", { ascending: false })
+    .order("id", { ascending: true })
     .limit(200);
 
   const projectFilter = options?.projectId ?? options?.filters?.projectId ?? "all";

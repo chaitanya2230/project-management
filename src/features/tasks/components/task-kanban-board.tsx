@@ -1,14 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Trash2 } from "lucide-react";
 import { moveTaskAction } from "@/features/tasks/actions";
 import type { TaskAssigneeOption } from "@/features/tasks/components/create-task-form";
+import { DeleteTaskDialog } from "@/features/tasks/components/delete-task-dialog";
 import { TaskDetailSheet } from "@/features/tasks/components/task-detail-sheet";
 import type { TaskItem } from "@/features/tasks/queries";
 import { isTaskOverdue } from "@/features/tasks/utils";
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@/lib/constants";
-import { canEditTask } from "@/lib/auth/permissions";
+import { canDeleteTask, canEditTask } from "@/lib/auth/permissions";
 import {
   DueDateChip,
   PriorityBadge,
@@ -16,6 +17,7 @@ import {
   getStatusMeta,
 } from "@/components/shared/task-indicators";
 import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import type { TaskStatus, WorkspaceRole } from "@/types/domain";
 
@@ -36,6 +38,9 @@ export function TaskKanbanBoard({
 }: TaskKanbanBoardProps) {
   const [tasks, setTasks] = React.useState<TaskItem[]>(initialTasks);
   const [selectedTask, setSelectedTask] = React.useState<TaskItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<{ id: string; title: string } | null>(
+    null,
+  );
   const [draggedTaskId, setDraggedTaskId] = React.useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = React.useState<TaskStatus | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
@@ -128,6 +133,13 @@ export function TaskKanbanBoard({
                   {columnTasks.map((task) => {
                     const overdue = isTaskOverdue(task.dueDate, task.status);
                     const readOnly = !allowEdit || task.projectStatus === "archived";
+                    const canDeleteCard =
+                      task.projectStatus !== "archived" &&
+                      canDeleteTask({
+                        actorRole: userRole,
+                        actorUserId: currentUserId,
+                        taskCreatedBy: task.createdBy,
+                      });
                     const isDragging = draggedTaskId === task.id;
                     return (
                       <article
@@ -149,13 +161,27 @@ export function TaskKanbanBoard({
                             : ""
                         } ${isDragging ? "scale-[0.99] opacity-55 ring-1 ring-[var(--primary)]" : ""}`}
                       >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedTask(task)}
-                          className="line-clamp-2 cursor-pointer text-left text-[13.5px] leading-snug font-medium text-[var(--foreground)] transition-colors hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded-xs"
-                        >
-                          {task.title}
-                        </button>
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTask(task)}
+                            className="line-clamp-2 cursor-pointer text-left text-[13.5px] leading-snug font-medium text-[var(--foreground)] transition-colors hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded-xs"
+                          >
+                            {task.title}
+                          </button>
+                          {canDeleteCard ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Delete ${task.title}`}
+                              onClick={() => setDeleteTarget({ id: task.id, title: task.title })}
+                              className="-mt-1 -mr-1 h-6 w-6 shrink-0 text-[var(--muted-foreground)] hover:bg-[var(--destructive-subtle)] hover:text-[var(--destructive)]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          ) : null}
+                        </div>
 
                         <div className="flex flex-wrap items-center gap-1.5">
                           <PriorityBadge priority={task.priority} />
@@ -212,6 +238,19 @@ export function TaskKanbanBoard({
         currentUserId={currentUserId}
         userRole={userRole}
         members={members}
+      />
+
+      <DeleteTaskDialog
+        key={deleteTarget?.id ?? "none-delete"}
+        workspaceId={workspaceId}
+        task={deleteTarget}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setDeleteTarget(null);
+        }}
+        onDeleted={(deletedId) => {
+          setTasks((prev) => prev.filter((t) => t.id !== deletedId));
+          if (selectedTask?.id === deletedId) setSelectedTask(null);
+        }}
       />
     </div>
   );
