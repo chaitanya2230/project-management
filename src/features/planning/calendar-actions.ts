@@ -16,8 +16,8 @@ import {
 import {
   canCreateCalendarEvent,
   canEditMilestone,
-  canEditTask,
   canManageCalendarEvent,
+  canManageTaskPlanning,
 } from "@/lib/auth/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { WorkspaceRole } from "@/types/domain";
@@ -461,7 +461,9 @@ export async function rescheduleCalendarItemAction(input: {
   if (projectStatus === "archived") return { ok: false, error: MESSAGES.archived };
 
   if (parsed.data.kind === "task") {
-    if (!canEditTask(role)) return { ok: false, error: MESSAGES.forbidden };
+    if (!canManageTaskPlanning(role)) {
+      return { ok: false, error: "Only workspace owners can change task due dates." };
+    }
     const { data: task } = await supabase
       .from("tasks")
       .select("id, start_date, due_date")

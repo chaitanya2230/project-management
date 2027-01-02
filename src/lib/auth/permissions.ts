@@ -110,6 +110,10 @@ export function canEditTask(role: WorkspaceRole): boolean {
   return role === "owner" || role === "admin" || role === "member";
 }
 
+export function canManageTaskPlanning(role: WorkspaceRole): boolean {
+  return role === "owner";
+}
+
 export function canDeleteTask(params: {
   actorRole: WorkspaceRole;
   actorUserId: string;
@@ -134,9 +138,10 @@ export function canEditTemplate(params: {
   actorUserId: string;
   templateCreatedBy: string | null;
   visibility: TemplateVisibility;
+  isSystem?: boolean;
 }): boolean {
-  const { actorRole, actorUserId, templateCreatedBy, visibility } = params;
-  if (actorRole === "viewer") return false;
+  const { actorRole, actorUserId, templateCreatedBy, visibility, isSystem = false } = params;
+  if (isSystem || actorRole === "viewer") return false;
   if (templateCreatedBy !== null && templateCreatedBy === actorUserId) return true;
   if (visibility === "workspace" && (actorRole === "owner" || actorRole === "admin")) return true;
   return false;
@@ -147,6 +152,7 @@ export function canDeleteTemplate(params: {
   actorUserId: string;
   templateCreatedBy: string | null;
   visibility: TemplateVisibility;
+  isSystem?: boolean;
 }): boolean {
   return canEditTemplate(params);
 }
@@ -157,10 +163,18 @@ export function canUseTemplate(params: {
   templateCreatedBy: string | null;
   visibility: TemplateVisibility;
   isArchived: boolean;
+  isSystem?: boolean;
 }): boolean {
-  const { actorRole, actorUserId, templateCreatedBy, visibility, isArchived } = params;
+  const {
+    actorRole,
+    actorUserId,
+    templateCreatedBy,
+    visibility,
+    isArchived,
+    isSystem = false,
+  } = params;
   if (isArchived || actorRole === "viewer") return false;
-  if (visibility === "workspace") return true;
+  if (isSystem || visibility === "workspace") return true;
   return templateCreatedBy !== null && templateCreatedBy === actorUserId;
 }
 

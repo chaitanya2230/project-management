@@ -214,18 +214,29 @@ export async function getDiscussionDetail(
     console.error("[discussions] failed to load participants", { code: membersRes.error.code });
   }
 
-  // Mark as read for current viewer (best effort; RLS enforces user_id = auth.uid() & access)
-  const { error: readError } = await supabase.from("discussion_reads").upsert(
-    {
+  // Mark as read for current viewer using UPDATE-then-INSERT so column-level
+  // GRANT UPDATE (last_read_at) works without broadening update privileges.
+  const nowIso = new Date().toISOString();
+  const { data: updatedRead, error: updateReadError } = await supabase
+    .from("discussion_reads")
+    .update({ last_read_at: nowIso })
+    .eq("discussion_id", discussionId)
+    .eq("workspace_id", workspaceId)
+    .eq("user_id", currentUserId)
+    .select("discussion_id");
+
+  if (updateReadError) {
+    console.error("[discussions] failed to update read state", { code: updateReadError.code });
+  } else if (!updatedRead || updatedRead.length === 0) {
+    const { error: insertReadError } = await supabase.from("discussion_reads").insert({
       discussion_id: discussionId,
       workspace_id: workspaceId,
       user_id: currentUserId,
-      last_read_at: new Date().toISOString(),
-    },
-    { onConflict: "discussion_id,user_id" },
-  );
-  if (readError) {
-    console.error("[discussions] failed to mark read", { code: readError.code });
+      last_read_at: nowIso,
+    });
+    if (insertReadError && insertReadError.code !== "23505") {
+      console.error("[discussions] failed to insert read state", { code: insertReadError.code });
+    }
   }
 
   const row = discRes.data;

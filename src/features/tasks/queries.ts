@@ -17,6 +17,7 @@ export interface TaskItem {
   position: number;
   assigneeId: string | null;
   assigneeName: string | null;
+  startDate?: string | null;
   dueDate: string | null;
   createdBy: string | null;
   createdAt: string;
@@ -43,6 +44,7 @@ function mapTaskRow(row: {
   priority: TaskPriority;
   position: number;
   assignee_id: string | null;
+  start_date?: string | null;
   due_date: string | null;
   created_by: string | null;
   created_at: string;
@@ -65,6 +67,7 @@ function mapTaskRow(row: {
     position: row.position,
     assigneeId: row.assignee_id,
     assigneeName: assignee?.display_name ?? null,
+    startDate: row.start_date ?? null,
     dueDate: row.due_date,
     createdBy: row.created_by,
     createdAt: row.created_at,
@@ -73,7 +76,7 @@ function mapTaskRow(row: {
 }
 
 const TASK_SELECT =
-  "id, workspace_id, project_id, title, description, status, priority, position, assignee_id, due_date, created_by, created_at, updated_at, projects(name, status), assignee:profiles!tasks_assignee_id_fkey(display_name)";
+  "id, workspace_id, project_id, title, description, status, priority, position, assignee_id, start_date, due_date, created_by, created_at, updated_at, projects(name, status), assignee:profiles!tasks_assignee_id_fkey(display_name)";
 
 export async function listWorkspaceTasks(
   workspaceId: string,
@@ -133,8 +136,13 @@ export async function listWorkspaceTasks(
 
   // Text column order in Postgres is alphabetical, not urgency-ranked.
   // For priority_desc, sort by TASK_PRIORITY_RANK before paginating accurately.
+  // Always include immutable `id` as final tie-breaker so Postgres MVCC row updates
+  // never reshuffle rows created in the same transaction (e.g., from templates).
   if (filters.sort === "priority_desc") {
-    const { data, count, error } = await query.order("created_at", { ascending: false }).limit(500);
+    const { data, count, error } = await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .limit(500);
     if (error || !data) return { items: [], total: 0 };
 
     const mapped = data.map((row) => mapTaskRow(row as Parameters<typeof mapTaskRow>[0]));
@@ -147,13 +155,15 @@ export async function listWorkspaceTasks(
 
   switch (filters.sort) {
     case "due_asc":
-      query = query.order("due_date", { ascending: true, nullsFirst: false });
+      query = query
+        .order("due_date", { ascending: true, nullsFirst: false })
+        .order("id", { ascending: true });
       break;
     case "title_asc":
-      query = query.order("title", { ascending: true });
+      query = query.order("title", { ascending: true }).order("id", { ascending: true });
       break;
     default:
-      query = query.order("created_at", { ascending: false });
+      query = query.order("created_at", { ascending: false }).order("id", { ascending: true });
       break;
   }
 
@@ -181,6 +191,7 @@ export async function listTasksForBoard(
     .eq("workspace_id", workspaceId)
     .order("position", { ascending: true })
     .order("created_at", { ascending: false })
+    .order("id", { ascending: true })
     .limit(200);
 
   const projectFilter = options?.projectId ?? options?.filters?.projectId ?? "all";

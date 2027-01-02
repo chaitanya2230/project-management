@@ -103,7 +103,18 @@ describe("discussion queries regression checks (BUG-001)", () => {
         };
       }
       if (table === "discussion_reads") {
-        return { upsert: async () => ({ error: null }) };
+        return {
+          update: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => ({
+                  select: async () => ({ data: [{ discussion_id: DISC_ID }], error: null }),
+                }),
+              }),
+            }),
+          }),
+          insert: async () => ({ error: null }),
+        };
       }
       throw new Error(`Unexpected table ${table}`);
     });
@@ -193,7 +204,18 @@ describe("discussion queries regression checks (BUG-001)", () => {
         };
       }
       if (table === "discussion_reads") {
-        return { upsert: async () => ({ error: null }) };
+        return {
+          update: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => ({
+                  select: async () => ({ data: [{ discussion_id: DISC_ID }], error: null }),
+                }),
+              }),
+            }),
+          }),
+          insert: async () => ({ error: null }),
+        };
       }
       throw new Error(`Unexpected table ${table}`);
     });

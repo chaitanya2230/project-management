@@ -33,12 +33,14 @@ export function computeNextPosition(existingPositions: number[]): number {
   return max + TASK_POSITION_STEP;
 }
 
-export function sortTasksByPriorityDesc<T extends { priority: TaskPriority; createdAt: string }>(
-  tasks: readonly T[],
-): T[] {
+export function sortTasksByPriorityDesc<
+  T extends { id: string; priority: TaskPriority; createdAt: string },
+>(tasks: readonly T[]): T[] {
   return [...tasks].sort((a, b) => {
     const rankDiff = TASK_PRIORITY_RANK[b.priority] - TASK_PRIORITY_RANK[a.priority];
     if (rankDiff !== 0) return rankDiff;
-    return b.createdAt.localeCompare(a.createdAt);
+    const createdDiff = b.createdAt.localeCompare(a.createdAt);
+    if (createdDiff !== 0) return createdDiff;
+    return a.id.localeCompare(b.id);
   });
 }

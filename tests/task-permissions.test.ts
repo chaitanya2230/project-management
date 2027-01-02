@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canCreateTask, canDeleteTask, canEditTask } from "@/lib/auth/permissions";
+import {
+  canCreateTask,
+  canDeleteTask,
+  canEditTask,
+  canManageTaskPlanning,
+} from "@/lib/auth/permissions";
 
 describe("task role permissions", () => {
   it("allows owner, admin, and member to create and edit tasks; blocks viewer", () => {
@@ -12,6 +17,13 @@ describe("task role permissions", () => {
     expect(canEditTask("admin")).toBe(true);
     expect(canEditTask("member")).toBe(true);
     expect(canEditTask("viewer")).toBe(false);
+  });
+
+  it("restricts task planning fields (assignee, priority, due date) strictly to owners", () => {
+    expect(canManageTaskPlanning("owner")).toBe(true);
+    expect(canManageTaskPlanning("admin")).toBe(false);
+    expect(canManageTaskPlanning("member")).toBe(false);
+    expect(canManageTaskPlanning("viewer")).toBe(false);
   });
 
   it("allows owner and admin to delete any task; member only own created; viewer never", () => {

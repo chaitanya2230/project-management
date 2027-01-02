@@ -42,6 +42,12 @@ function makeTemplate(): ProjectTemplateItem {
     visibility: "workspace",
     icon: null,
     color: "#0f6e6e",
+    isSystem: false,
+    slug: null,
+    templateVersion: 1,
+    isFeatured: false,
+    tags: [],
+    estimatedDuration: null,
     usageCount: 0,
     archivedAt: null,
     createdBy: USER_ID,
@@ -49,6 +55,7 @@ function makeTemplate(): ProjectTemplateItem {
     createdAt: "2027-01-01T00:00:00Z",
     updatedAt: "2027-01-01T00:00:00Z",
     stats: {
+      phaseCount: 0,
       taskListCount: 0,
       taskCount: 2,
       subtaskCount: 1,
@@ -57,6 +64,7 @@ function makeTemplate(): ProjectTemplateItem {
       datedItemCount: 0,
       earliestDate: null,
       latestDate: null,
+      maxOffsetDays: null,
     },
     payload: {
       version: 1,

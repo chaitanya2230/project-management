@@ -7,9 +7,13 @@ export const templateAssignmentModeSchema = z.enum(["preserve", "clear", "later"
 
 export const TEMPLATE_CATEGORIES = [
   "General",
+  "General Management",
   "Software",
+  "Software Development / Technology",
+  "Web Development / Design",
   "Marketing",
   "Operations",
+  "Events / Operations",
   "Design",
   "Product",
   "Onboarding",
@@ -72,6 +76,23 @@ export const templateTaskListSchema = z.object({
   position: z.number().finite().min(0).max(1e14).default(1000),
 });
 
+const optionalOffsetDaysSchema = z
+  .number()
+  .int()
+  .min(0, "Day offset cannot be negative.")
+  .max(730, "Day offset cannot exceed 2 years.")
+  .nullable()
+  .optional();
+
+export const templatePhaseSchema = z.object({
+  key: itemKeySchema,
+  order: z.number().int().min(1).max(100),
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(500).nullable().optional().default(null),
+  taskListKey: itemKeySchema,
+  milestoneKey: itemKeySchema.nullable().optional().default(null),
+});
+
 export const templateTaskSchema = z
   .object({
     key: itemKeySchema,
@@ -85,6 +106,8 @@ export const templateTaskSchema = z
     position: z.number().finite().min(0).max(1e14).default(1000),
     startDate: optionalIsoDateSchema.default(null),
     dueDate: optionalIsoDateSchema.default(null),
+    startOffsetDays: optionalOffsetDaysSchema,
+    dueOffsetDays: optionalOffsetDaysSchema,
     assigneeId: z
       .string()
       .trim()
@@ -99,13 +122,24 @@ export const templateTaskSchema = z
   .refine((t) => !t.startDate || !t.dueDate || t.startDate <= t.dueDate, {
     message: "Task start date cannot be after due date.",
     path: ["dueDate"],
-  });
+  })
+  .refine(
+    (t) =>
+      t.startOffsetDays == null ||
+      t.dueOffsetDays == null ||
+      t.startOffsetDays <= t.dueOffsetDays,
+    {
+      message: "Task start offset cannot be after due offset.",
+      path: ["dueOffsetDays"],
+    },
+  );
 
 export const templateMilestoneSchema = z.object({
   key: itemKeySchema,
   title: z.string().trim().min(1, "Milestone title is required.").max(120),
   description: z.string().trim().max(2000).nullable().optional().default(null),
   dueDate: optionalIsoDateSchema.default(null),
+  dueOffsetDays: optionalOffsetDaysSchema,
 });
 
 export const templateDependencySchema = z
@@ -126,6 +160,13 @@ export const templatePayloadSchema = z.object({
     calendar: true,
     discussions: true,
   }),
+  suitableProjectTypes: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+  estimatedDuration: z.string().trim().max(80).nullable().optional(),
+  recommendedRoles: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+  objectives: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
+  completionCriteria: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
+  recommendedWorkflow: z.string().trim().max(1000).nullable().optional(),
+  phases: z.array(templatePhaseSchema).max(100).optional(),
   taskLists: z.array(templateTaskListSchema).max(100).default([]),
   tasks: z.array(templateTaskSchema).max(500).default([]),
   milestones: z.array(templateMilestoneSchema).max(200).default([]),
@@ -136,6 +177,7 @@ export type TemplateVisibility = z.infer<typeof templateVisibilitySchema>;
 export type TemplateDateMode = z.infer<typeof templateDateModeSchema>;
 export type TemplateAssignmentMode = z.infer<typeof templateAssignmentModeSchema>;
 export type EnabledModulesConfig = z.infer<typeof enabledModulesSchema>;
+export type TemplatePhase = z.infer<typeof templatePhaseSchema>;
 export type TemplateTaskList = z.infer<typeof templateTaskListSchema>;
 export type TemplateTask = z.infer<typeof templateTaskSchema>;
 export type TemplateMilestone = z.infer<typeof templateMilestoneSchema>;
@@ -199,7 +241,10 @@ export const updateTemplateSchema = z.object({
 
 export const duplicateTemplateSchema = z.object({
   workspaceId: uuidSchema,
-  templateId: uuidSchema,
+  templateId: z.union([
+    uuidSchema,
+    z.string().regex(/^builtin:[a-z0-9]+(?:-[a-z0-9]+)*$/, "Invalid template reference."),
+  ]),
   name: z.string().trim().min(1).max(100).optional(),
   visibility: templateVisibilitySchema.optional(),
 });

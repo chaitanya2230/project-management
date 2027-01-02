@@ -139,9 +139,11 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
       {showCreateTask ? (
         <CreateTaskForm
           workspaceId={workspaceId}
+          userRole={ctx.workspace.role}
           projects={[{ id: project.id, name: project.name }]}
           members={memberOptions}
           defaultProjectId={project.id}
+          defaultOpen={rawQuery.newTask === "1"}
         />
       ) : null}
 

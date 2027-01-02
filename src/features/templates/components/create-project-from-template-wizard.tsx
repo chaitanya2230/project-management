@@ -30,6 +30,8 @@ import { Label } from "@/components/ui/label";
 interface WizardProps {
   workspaceId: string;
   workspaceName: string;
+  eligibleWorkspaces?: { id: string; name: string }[];
+  defaultStartDate?: string;
   template: ProjectTemplateItem;
   members: { userId: string; displayName: string }[];
 }
@@ -45,12 +47,27 @@ const STEPS = [
 export function CreateProjectFromTemplateWizard({
   workspaceId,
   workspaceName,
+  eligibleWorkspaces,
+  defaultStartDate = "",
   template,
   members,
 }: WizardProps) {
   const [step, setStep] = React.useState(1);
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  const workspaceOptions = React.useMemo(
+    () =>
+      eligibleWorkspaces && eligibleWorkspaces.length > 0
+        ? eligibleWorkspaces
+        : [{ id: workspaceId, name: workspaceName }],
+    [eligibleWorkspaces, workspaceId, workspaceName],
+  );
+  const [targetWorkspaceId, setTargetWorkspaceId] = React.useState(workspaceId);
+  const targetWorkspaceName =
+    workspaceOptions.find((w) => w.id === targetWorkspaceId)?.name ?? workspaceName;
+  const usesRelativeOffsets =
+    template.isSystem || (template.stats.maxOffsetDays !== null && !template.stats.earliestDate);
 
   // Stable idempotency key per wizard mount so retries/double-clicks never duplicate projects.
   const [idempotencyKey] = React.useState(() =>
@@ -84,15 +101,23 @@ export function CreateProjectFromTemplateWizard({
   const [includeDependencies, setIncludeDependencies] = React.useState(true);
 
   // Step 3
-  const [dateMode, setDateMode] = React.useState<TemplateDateMode>("keep");
-  const [newStartDate, setNewStartDate] = React.useState("");
+  const [dateMode, setDateMode] = React.useState<TemplateDateMode>(
+    usesRelativeOffsets ? "shift" : "keep",
+  );
+  const [newStartDate, setNewStartDate] = React.useState(
+    usesRelativeOffsets ? defaultStartDate : "",
+  );
   const [skipWeekends, setSkipWeekends] = React.useState(false);
   const [clearModeMilestoneDate, setClearModeMilestoneDate] = React.useState("");
 
   // Step 4
   const [assignmentMode, setAssignmentMode] = React.useState<TemplateAssignmentMode>("clear");
+  const isDifferentWorkspace = targetWorkspaceId !== workspaceId;
 
-  const validMemberIds = React.useMemo(() => new Set(members.map((m) => m.userId)), [members]);
+  const validMemberIds = React.useMemo(
+    () => (isDifferentWorkspace ? new Set<string>() : new Set(members.map((m) => m.userId))),
+    [isDifferentWorkspace, members],
+  );
 
   const assigneeStats = React.useMemo(() => {
     let totalAssigned = 0;
@@ -215,7 +240,7 @@ export function CreateProjectFromTemplateWizard({
 
     try {
       const result = await createProjectFromTemplateAction({
-        workspaceId,
+        workspaceId: targetWorkspaceId,
         templateId: template.id,
         idempotencyKey,
         projectName: projectName.trim(),
@@ -292,10 +317,32 @@ export function CreateProjectFromTemplateWizard({
             <CardHeader>
               <CardTitle>Step 1: Project Information</CardTitle>
               <CardDescription>
-                Destination workspace: <strong>{workspaceName}</strong>.
+                Destination workspace: <strong>{targetWorkspaceName}</strong>.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
+              {workspaceOptions.length > 1 ? (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="wiz-workspace">Destination workspace</Label>
+                  <select
+                    id="wiz-workspace"
+                    value={targetWorkspaceId}
+                    onChange={(e) => {
+                      setTargetWorkspaceId(e.target.value);
+                      if (e.target.value !== workspaceId) {
+                        setAssignmentMode("clear");
+                      }
+                    }}
+                    className="flex h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  >
+                    {workspaceOptions.map((ws) => (
+                      <option key={ws.id} value={ws.id}>
+                        {ws.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="wiz-name">Project name</Label>
                 <Input
@@ -431,7 +478,23 @@ export function CreateProjectFromTemplateWizard({
 
               {template.payload.milestones.length > 0 ? (
                 <div className="flex flex-col gap-2">
-                  <h3 className="text-sm font-semibold text-[var(--foreground)]">Milestones</h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-[var(--foreground)]">
+                      Milestones ({selectedMilestoneKeys.length}/{template.payload.milestones.length})
+                    </h3>
+                    <label className="inline-flex items-center gap-2 text-xs text-[var(--foreground)]">
+                      <input
+                        type="checkbox"
+                        checked={selectedMilestoneKeys.length > 0}
+                        onChange={(e) =>
+                          setSelectedMilestoneKeys(
+                            e.target.checked ? template.payload.milestones.map((m) => m.key) : [],
+                          )
+                        }
+                      />
+                      Include milestones
+                    </label>
+                  </div>
                   {template.payload.milestones.map((ms) => (
                     <label
                       key={ms.key}
@@ -446,7 +509,11 @@ export function CreateProjectFromTemplateWizard({
                         <span>{ms.title}</span>
                       </span>
                       <span className="font-mono text-xs text-[var(--muted-foreground)]">
-                        {ms.dueDate ?? "No date"}
+                        {ms.dueDate
+                          ? ms.dueDate
+                          : ms.dueOffsetDays != null
+                            ? `Day ${ms.dueOffsetDays + 1}`
+                            : "No date"}
                       </span>
                     </label>
                   ))}
@@ -591,7 +658,7 @@ export function CreateProjectFromTemplateWizard({
                 Step 4: Assignment Handling
               </CardTitle>
               <CardDescription>
-                Non-members of <strong>{workspaceName}</strong> are never assigned tasks.
+                Non-members of <strong>{targetWorkspaceName}</strong> are never assigned tasks.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">

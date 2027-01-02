@@ -47,4 +47,21 @@ describe("Phase 5 tasks migration static security invariants (not live Postgres 
     );
     expect(m5).toMatch(/tasks_delete_policy[\s\S]*created_by = auth\.uid\(\)/);
   });
+
+  it("enforces owner-only assignee, priority, due_date, and start_date in migration 000015", () => {
+    const m15 = readMigration("20270102000015_owner_only_task_planning_fields.sql");
+    const m15Sql = m15.replace(/--.*$/gm, "");
+    expect(m15Sql).not.toMatch(/SECURITY DEFINER/i);
+    expect(m15Sql).toMatch(/SET search_path = ''/);
+    expect(m15Sql).toMatch(/current_user IN \('authenticated', 'anon'\)/);
+    expect(m15Sql).toMatch(/private\.has_workspace_role\(NEW\.workspace_id, ARRAY\['owner'\]\)/);
+    expect(m15Sql).toMatch(/NEW\.assignee_id IS DISTINCT FROM OLD\.assignee_id/);
+    expect(m15Sql).toMatch(/NEW\.priority IS DISTINCT FROM OLD\.priority/);
+    expect(m15Sql).toMatch(/NEW\.due_date IS DISTINCT FROM OLD\.due_date/);
+    expect(m15Sql).toMatch(/NEW\.start_date IS DISTINCT FROM OLD\.start_date/);
+    expect(m15Sql).toMatch(
+      /REVOKE ALL ON FUNCTION private\.enforce_owner_only_task_planning_fields\(\) FROM PUBLIC, anon, authenticated;/,
+    );
+    expect(m15Sql).toMatch(/BEFORE INSERT OR UPDATE ON public\.tasks/);
+  });
 });

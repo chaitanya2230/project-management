@@ -5,7 +5,10 @@ import { ArrowLeft, LayoutTemplate } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { listWorkspaceProjects } from "@/features/projects/queries";
 import { TemplatesDashboard } from "@/features/templates/components/templates-dashboard";
-import { listWorkspaceTemplates } from "@/features/templates/queries";
+import {
+  listRecentlyUsedTemplateIds,
+  listWorkspaceTemplates,
+} from "@/features/templates/queries";
 import { getWorkspaceContext } from "@/features/workspaces/queries";
 import { Button } from "@/components/ui/button";
 
@@ -24,9 +27,10 @@ export default async function WorkspaceTemplatesPage({ params, searchParams }: T
   const ctx = await getWorkspaceContext(workspaceId);
   if (!ctx) notFound();
 
-  const [templates, projects] = await Promise.all([
+  const [templates, projects, recentlyUsedIds] = await Promise.all([
     listWorkspaceTemplates(workspaceId),
     listWorkspaceProjects(workspaceId, "active"),
+    listRecentlyUsedTemplateIds(workspaceId),
   ]);
 
   return (
@@ -51,6 +55,7 @@ export default async function WorkspaceTemplatesPage({ params, searchParams }: T
         userRole={ctx.workspace.role}
         templates={templates}
         projects={projects.map((p) => ({ id: p.id, name: p.name }))}
+        recentlyUsedIds={recentlyUsedIds}
         defaultCreateOpen={query.create === "1"}
         defaultCreateMode={query.mode === "from_project" ? "from_project" : "blank"}
         defaultProjectId={query.projectId}

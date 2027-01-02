@@ -23,7 +23,12 @@ This document describes the architecture, database migrations, RLS policies, loc
 - **Atomicity & Idempotency:**
   - Uses `public.create_project_from_template(...)` PostgreSQL RPC inside a single transaction with `pg_advisory_xact_lock` and `public.project_template_runs` unique key `(workspace_id, created_by, idempotency_key)` so double-clicks/retries never create duplicate projects.
   - Deleting a template sets `projects.source_template_id = NULL` (`ON DELETE SET NULL`) and never deletes previously created projects.
-- **Visibility & RLS:** Strictly `private` (creator only — even owners/admins cannot view or steal) and `workspace` (all workspace members can view; `owner`/`admin`/creator can edit/delete; `viewer` is read-only). `usage_count` and `source_template_id` are excluded from direct client grants.
+- **Visibility & RLS:** Strictly `private` (creator only — even owners/admins cannot view or steal), `workspace` (all workspace members can view; `owner`/`admin`/creator can edit/delete; `viewer` is read-only), and global built-in **system templates** (`is_system = true AND workspace_id IS NULL`, globally readable and strictly read-only for all client roles — duplicate to customize inside a workspace). `usage_count`, `source_template_id`, and system metadata columns are excluded from direct client grants.
+- **Built-In System Templates (5 templates):**
+  - Catalog in `src/features/templates/built-in-templates.ts` (pure relative day offsets, zero hardcoded dates, zero auto-assignments, curated subtasks, cycle-free finish-to-start dependencies, rich overview metadata).
+  - Templates: `general-project-management` (5 phases / 42 core tasks / 5 milestones), `software-product-development` (6 / 56 / 6), `website-design-and-launch` (6 / 53 / 6), `digital-marketing-campaign` (6 / 48 / 6), `event-planning-and-management` (6 / 52 / 6).
+  - Seeding & Pre-Migration Safety: Run `supabase/migrations/20270102000013_system_templates.sql` once per database (idempotent, version-aware `ON CONFLICT (slug) WHERE is_system = true DO UPDATE`; never overwrites user templates or resets `usage_count`; also ensures `private.try_parse_uuid(text)` exists). If `000013` has not yet been applied, the UI gracefully serves read-only catalog previews & workspace duplication while keeping existing custom templates working.
+  - Project Creation Defaults: System templates default to **Shift Dates** anchored dynamically to the selected project start date (`startDate = start + startOffsetDays`, `dueDate = start + dueOffsetDays`, with optional weekend skipping), allow choosing a destination workspace when the user belongs to 2+ eligible workspaces, and leave task assignments empty by default.
 
 ---
 
@@ -73,6 +78,8 @@ Sequential additive migrations (do not edit or reset existing migrations):
 | `20261231000009_project_templates_ext.sql` | `task_lists`, `tasks.{list_id,start_date}`, `projects.{color,enabled_modules,source_template_id}`, extended `project_templates`, `project_template_runs`, `create_project_from_template` RPC |
 | `20261231000010_project_discussions.sql` | `discussion_lists`, `discussions`, `discussion_members`, `discussion_replies`, `discussion_reads`, extended `activity_events`/`notifications` CHECKs, privacy-safe triggers, `notify_discussion_mentions` RPC |
 | `20261231000011_project_calendar_events.sql` | `profiles.timezone`, `calendar_events`, `calendar_event_participants`, workspace-validation & removal-cleanup triggers, RLS |
+| `20270101000012_ensure_try_parse_uuid.sql` | Forward-only idempotent safeguard ensuring `private.try_parse_uuid(text)` exists on older DBs |
+| `20270102000013_system_templates.sql` | Global read-only `is_system` columns/constraints/RLS on `project_templates`, RPC update for global system templates, `try_parse_uuid` safeguard, and idempotent version-aware seed for all 5 built-in templates |
 
 ---
 

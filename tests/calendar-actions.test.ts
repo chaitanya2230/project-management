@@ -308,4 +308,42 @@ describe("calendar event server action authorization boundaries", () => {
     });
     expect(res.ok).toBe(false);
   });
+
+  it("blocks admin and member from rescheduling task due dates", async () => {
+    for (const role of ["admin", "member"] as const) {
+      mockFrom.mockImplementation((table: string) => {
+        if (table === "workspace_members") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({ maybeSingle: async () => ({ data: { role }, error: null }) }),
+              }),
+            }),
+          };
+        }
+        if (table === "projects") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({ data: { status: "active" }, error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      });
+
+      const res = await rescheduleCalendarItemAction({
+        workspaceId: WS_ID,
+        projectId: PROJECT_ID,
+        kind: "task",
+        itemId: EVENT_ID,
+        targetDate: "2026-07-05",
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error).toMatch(/owners/i);
+    }
+  });
 });
