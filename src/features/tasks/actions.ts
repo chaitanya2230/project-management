@@ -33,7 +33,9 @@ const MESSAGES = {
   notFound: "Task or project not found.",
   archived: "This project is archived and read-only. Restore it to modify tasks.",
   invalidAssignee: "Selected assignee is not a member of this workspace.",
-  ownerOnlyFields: "Only workspace owners can change task assignee, priority, or due date.",
+  ownerOnlyFields:
+    "Only workspace owners can change task assignee, priority, start date, or due date.",
+  invalidDateRange: "Due date cannot be before start date.",
   generic: "Something went wrong. Please try again.",
 } as const;
 
@@ -88,6 +90,7 @@ export async function createTaskAction(
     status: formData.get("status") ?? "todo",
     priority: formData.get("priority") ?? "medium",
     assigneeId: formData.get("assigneeId") ?? undefined,
+    startDate: formData.get("startDate") ?? undefined,
     dueDate: formData.get("dueDate") ?? undefined,
   });
 
@@ -113,6 +116,7 @@ export async function createTaskAction(
 
   const setsOwnerOnlyFields =
     parsed.data.assigneeId !== null ||
+    parsed.data.startDate !== null ||
     parsed.data.dueDate !== null ||
     parsed.data.priority !== "medium";
   if (setsOwnerOnlyFields && !canManageTaskPlanning(role)) {
@@ -157,6 +161,7 @@ export async function createTaskAction(
     priority: parsed.data.priority,
     position: nextPosition,
     assignee_id: parsed.data.assigneeId,
+    start_date: parsed.data.startDate,
     due_date: parsed.data.dueDate,
     created_by: user.id,
   });
@@ -181,6 +186,7 @@ export async function updateTaskAction(
     status: formData.get("status"),
     priority: formData.has("priority") ? formData.get("priority") : undefined,
     assigneeId: formData.has("assigneeId") ? formData.get("assigneeId") : undefined,
+    startDate: formData.has("startDate") ? formData.get("startDate") : undefined,
     dueDate: formData.has("dueDate") ? formData.get("dueDate") : undefined,
   });
 
@@ -206,7 +212,7 @@ export async function updateTaskAction(
 
   const { data: task } = await supabase
     .from("tasks")
-    .select("id, project_id, priority, assignee_id, due_date, projects(status)")
+    .select("id, project_id, priority, assignee_id, start_date, due_date, projects(status)")
     .eq("id", parsed.data.taskId)
     .eq("workspace_id", parsed.data.workspaceId)
     .maybeSingle();
@@ -215,16 +221,19 @@ export async function updateTaskAction(
   const project = task.projects as unknown as { status: string } | null;
   if (project?.status === "archived") return { status: "error", message: MESSAGES.archived };
 
+  const existingStartDate = (task as { start_date?: string | null }).start_date ?? null;
   const allowOwnerFields = canManageTaskPlanning(role);
   if (!allowOwnerFields) {
     const triesPriorityChange =
       parsed.data.priority !== undefined && parsed.data.priority !== task.priority;
     const triesAssigneeChange =
       parsed.data.assigneeId !== undefined && parsed.data.assigneeId !== task.assignee_id;
+    const triesStartDateChange =
+      parsed.data.startDate !== undefined && parsed.data.startDate !== existingStartDate;
     const triesDueDateChange =
       parsed.data.dueDate !== undefined && parsed.data.dueDate !== task.due_date;
 
-    if (triesPriorityChange || triesAssigneeChange || triesDueDateChange) {
+    if (triesPriorityChange || triesAssigneeChange || triesStartDateChange || triesDueDateChange) {
       return { status: "error", message: MESSAGES.ownerOnlyFields };
     }
   }
@@ -235,6 +244,7 @@ export async function updateTaskAction(
     status: TaskStatus;
     priority?: TaskPriority;
     assignee_id?: string | null;
+    start_date?: string | null;
     due_date?: string | null;
   } = {
     title: parsed.data.title,
@@ -243,6 +253,17 @@ export async function updateTaskAction(
   };
 
   if (allowOwnerFields) {
+    const nextStartDate =
+      parsed.data.startDate !== undefined ? parsed.data.startDate : existingStartDate;
+    const nextDueDate = parsed.data.dueDate !== undefined ? parsed.data.dueDate : task.due_date;
+    if (nextStartDate && nextDueDate && nextStartDate > nextDueDate) {
+      return {
+        status: "error",
+        message: MESSAGES.invalidDateRange,
+        fieldErrors: { dueDate: MESSAGES.invalidDateRange },
+      };
+    }
+
     if (parsed.data.priority !== undefined) {
       updatePatch.priority = parsed.data.priority;
     }
@@ -256,6 +277,9 @@ export async function updateTaskAction(
         if (!valid) return { status: "error", message: MESSAGES.invalidAssignee };
       }
       updatePatch.assignee_id = parsed.data.assigneeId;
+    }
+    if (parsed.data.startDate !== undefined) {
+      updatePatch.start_date = parsed.data.startDate;
     }
     if (parsed.data.dueDate !== undefined) {
       updatePatch.due_date = parsed.data.dueDate;
@@ -281,6 +305,7 @@ export async function updateTaskOwnerFieldsAction(input: {
   taskId: string;
   priority?: TaskPriority;
   assigneeId?: string | null;
+  startDate?: string | null;
   dueDate?: string | null;
 }): Promise<TaskFormState> {
   const parsed = updateTaskOwnerFieldsSchema.safeParse(input);
@@ -304,7 +329,7 @@ export async function updateTaskOwnerFieldsAction(input: {
 
   const { data: task } = await supabase
     .from("tasks")
-    .select("id, project_id, projects(status)")
+    .select("id, project_id, start_date, due_date, projects(status)")
     .eq("id", parsed.data.taskId)
     .eq("workspace_id", parsed.data.workspaceId)
     .maybeSingle();
@@ -313,9 +338,19 @@ export async function updateTaskOwnerFieldsAction(input: {
   const project = task.projects as unknown as { status: string } | null;
   if (project?.status === "archived") return { status: "error", message: MESSAGES.archived };
 
+  const existingStartDate = (task as { start_date?: string | null }).start_date ?? null;
+  const existingDueDate = (task as { due_date?: string | null }).due_date ?? null;
+  const nextStartDate =
+    parsed.data.startDate !== undefined ? parsed.data.startDate : existingStartDate;
+  const nextDueDate = parsed.data.dueDate !== undefined ? parsed.data.dueDate : existingDueDate;
+  if (nextStartDate && nextDueDate && nextStartDate > nextDueDate) {
+    return { status: "error", message: MESSAGES.invalidDateRange };
+  }
+
   const updatePatch: {
     priority?: TaskPriority;
     assignee_id?: string | null;
+    start_date?: string | null;
     due_date?: string | null;
   } = {};
 
@@ -332,6 +367,9 @@ export async function updateTaskOwnerFieldsAction(input: {
       if (!valid) return { status: "error", message: MESSAGES.invalidAssignee };
     }
     updatePatch.assignee_id = parsed.data.assigneeId;
+  }
+  if (parsed.data.startDate !== undefined) {
+    updatePatch.start_date = parsed.data.startDate;
   }
   if (parsed.data.dueDate !== undefined) {
     updatePatch.due_date = parsed.data.dueDate;

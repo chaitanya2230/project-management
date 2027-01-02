@@ -432,4 +432,72 @@ describe("task server actions authorization boundaries", () => {
       due_date: "2027-03-10",
     });
   });
+
+  it("blocks admin/member from setting startDate and rejects invalid date range for owner", async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "admin" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const blocked = await createTaskAction(
+      { status: "idle" },
+      makeForm({
+        workspaceId: WS_ID,
+        projectId: PROJECT_ID,
+        title: "With start",
+        startDate: "2027-03-01",
+      }),
+    );
+    expect(blocked.status).toBe("error");
+    expect(blocked.message).toMatch(/owners/i);
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "owner" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "tasks") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: TASK_ID,
+                    project_id: PROJECT_ID,
+                    start_date: null,
+                    due_date: "2027-03-05",
+                    projects: { status: "active" },
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const invalidRange = await updateTaskOwnerFieldsAction({
+      workspaceId: WS_ID,
+      taskId: TASK_ID,
+      startDate: "2027-03-10",
+    });
+    expect(invalidRange.status).toBe("error");
+    expect(invalidRange.message).toMatch(/before start date/i);
+  });
 });

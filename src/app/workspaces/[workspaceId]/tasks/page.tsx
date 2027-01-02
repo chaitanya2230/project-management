@@ -77,6 +77,8 @@ export default async function WorkspaceTasksPage({
               userRole={ctx.workspace.role}
               projects={projectOptions}
               members={memberOptions}
+              initialProjectId={filters.projectId !== "all" ? filters.projectId : undefined}
+              defaultOpen={rawQuery.newTask === "1"}
             />
           ) : null}
 

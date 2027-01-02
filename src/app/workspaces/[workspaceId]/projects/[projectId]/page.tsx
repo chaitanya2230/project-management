@@ -143,6 +143,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
           projects={[{ id: project.id, name: project.name }]}
           members={memberOptions}
           defaultProjectId={project.id}
+          defaultOpen={rawQuery.newTask === "1"}
         />
       ) : null}
 

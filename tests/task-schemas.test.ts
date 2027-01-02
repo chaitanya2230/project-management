@@ -91,4 +91,37 @@ describe("task schemas & URL filter parser", () => {
     expect(filters.projectId).toBe(PROJECT_ID);
     expect(filters.page).toBe(3);
   });
+
+  it("rejects startDate after dueDate on create and update", () => {
+    expect(
+      createTaskSchema.safeParse({
+        workspaceId: WS_ID,
+        projectId: PROJECT_ID,
+        title: "Invalid range",
+        startDate: "2027-03-10",
+        dueDate: "2027-03-01",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      updateTaskSchema.safeParse({
+        workspaceId: WS_ID,
+        taskId: TASK_ID,
+        title: "Invalid range",
+        status: "todo",
+        startDate: "2027-03-10",
+        dueDate: "2027-03-01",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      createTaskSchema.safeParse({
+        workspaceId: WS_ID,
+        projectId: PROJECT_ID,
+        title: "Valid range",
+        startDate: "2027-03-01",
+        dueDate: "2027-03-10",
+      }).success,
+    ).toBe(true);
+  });
 });

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   FolderKanban,
   Loader2,
+  Plus,
   Trash2,
 } from "lucide-react";
 import { moveTaskAction, updateTaskOwnerFieldsAction } from "@/features/tasks/actions";
@@ -23,7 +24,7 @@ import {
   TASK_PRIORITY_LABELS,
 } from "@/features/tasks/utils";
 import { TASK_PRIORITIES, TASK_STATUSES, TASK_STATUS_LABELS } from "@/lib/constants";
-import { canDeleteTask, canEditTask, canManageTaskPlanning } from "@/lib/auth/permissions";
+import { canCreateTask, canDeleteTask, canEditTask, canManageTaskPlanning } from "@/lib/auth/permissions";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   DueDateChip,
@@ -352,9 +353,21 @@ export function TaskListTable({
                   <Badge variant="outline">Archived</Badge>
                 ) : null}
               </div>
-              <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[var(--muted-foreground)]">
-                {group.tasks.length} {group.tasks.length === 1 ? "task" : "tasks"}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[var(--muted-foreground)]">
+                  {group.tasks.length} {group.tasks.length === 1 ? "task" : "tasks"}
+                </span>
+                {canCreateTask(userRole) && group.projectStatus === "active" ? (
+                  <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-xs">
+                    <Link
+                      href={`/workspaces/${workspaceId}/tasks?project=${group.projectId}&newTask=1`}
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Add task
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
             </div>
           ) : null}
 

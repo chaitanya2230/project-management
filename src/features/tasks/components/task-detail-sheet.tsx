@@ -48,8 +48,11 @@ export function TaskDetailSheet({
     INITIAL_STATE,
   );
 
+  const [confirmingDelete, setConfirmingDelete] = React.useState(false);
+
   React.useEffect(() => {
     if (deleteState.status === "success") {
+      setConfirmingDelete(false);
       onOpenChange(false);
     }
   }, [deleteState.status, onOpenChange]);
@@ -108,7 +111,11 @@ export function TaskDetailSheet({
                 defaultValue={task.title}
                 maxLength={200}
                 disabled={!allowEdit || editPending}
+                aria-invalid={Boolean(editState.fieldErrors?.title)}
               />
+              {editState.fieldErrors?.title ? (
+                <p className="text-xs text-[var(--destructive)]">{editState.fieldErrors.title}</p>
+              ) : null}
             </div>
 
             <div className="grid gap-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 sm:grid-cols-2">
@@ -162,6 +169,23 @@ export function TaskDetailSheet({
               </div>
 
               <div className="flex flex-col gap-1.5">
+                <Label htmlFor="detail-task-start">Start date</Label>
+                <Input
+                  id="detail-task-start"
+                  name="startDate"
+                  type="date"
+                  defaultValue={task.startDate ?? ""}
+                  disabled={!allowOwnerFields || editPending}
+                  aria-invalid={Boolean(editState.fieldErrors?.startDate)}
+                />
+                {editState.fieldErrors?.startDate ? (
+                  <p className="text-xs text-[var(--destructive)]">
+                    {editState.fieldErrors.startDate}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="detail-task-due">Due date</Label>
                 <Input
                   id="detail-task-due"
@@ -169,11 +193,17 @@ export function TaskDetailSheet({
                   type="date"
                   defaultValue={task.dueDate ?? ""}
                   disabled={!allowOwnerFields || editPending}
+                  aria-invalid={Boolean(editState.fieldErrors?.dueDate)}
                 />
+                {editState.fieldErrors?.dueDate ? (
+                  <p className="text-xs text-[var(--destructive)]">
+                    {editState.fieldErrors.dueDate}
+                  </p>
+                ) : null}
               </div>
               {allowEdit && !allowOwnerFields ? (
                 <p className="text-[11px] text-[var(--muted-foreground)] sm:col-span-2">
-                  Only workspace owners can change priority, assignee, or due date.
+                  Only workspace owners can change priority, assignee, start date, or due date.
                 </p>
               ) : null}
             </div>
@@ -221,18 +251,43 @@ export function TaskDetailSheet({
                 <span>{deleteState.message}</span>
               </Alert>
             ) : null}
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs text-[var(--muted-foreground)]">
-                Permanently remove this task.
+                {confirmingDelete
+                  ? "Confirm permanent deletion?"
+                  : "Permanently remove this task."}
               </span>
-              <Button type="submit" variant="destructive" size="sm" disabled={deletePending}>
-                {deletePending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
+              {confirmingDelete ? (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={deletePending}
+                    onClick={() => setConfirmingDelete(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" variant="destructive" size="sm" disabled={deletePending}>
+                    {deletePending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    Confirm delete
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setConfirmingDelete(true)}
+                >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
-                )}
-                Delete task
-              </Button>
+                  Delete task
+                </Button>
+              )}
             </div>
           </form>
         ) : null}

@@ -33,6 +33,8 @@ interface CreateTaskFormProps {
   projects: TaskProjectOption[];
   members: TaskAssigneeOption[];
   defaultProjectId?: string;
+  initialProjectId?: string;
+  defaultOpen?: boolean;
 }
 
 export function CreateTaskForm({
@@ -41,10 +43,36 @@ export function CreateTaskForm({
   projects,
   members,
   defaultProjectId,
+  initialProjectId,
+  defaultOpen = false,
 }: CreateTaskFormProps) {
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(defaultOpen);
+  const [formKey, setFormKey] = React.useState(0);
+  const [selectedProjectId, setSelectedProjectId] = React.useState(
+    defaultProjectId ?? initialProjectId ?? projects[0]?.id ?? "",
+  );
   const [state, formAction, isPending] = React.useActionState(createTaskAction, INITIAL_STATE);
   const allowOwnerFields = canManageTaskPlanning(userRole);
+  const lastHandledStateRef = React.useRef<TaskFormState | null>(null);
+
+  React.useEffect(() => {
+    if (defaultOpen) setOpen(true);
+  }, [defaultOpen]);
+
+  React.useEffect(() => {
+    if (defaultProjectId) {
+      setSelectedProjectId(defaultProjectId);
+    } else if (initialProjectId && projects.some((p) => p.id === initialProjectId)) {
+      setSelectedProjectId(initialProjectId);
+    }
+  }, [defaultProjectId, initialProjectId, projects]);
+
+  React.useEffect(() => {
+    if (state.status === "success" && lastHandledStateRef.current !== state) {
+      lastHandledStateRef.current = state;
+      setFormKey((k) => k + 1);
+    }
+  }, [state]);
 
   if (projects.length === 0) {
     return null;
@@ -61,13 +89,19 @@ export function CreateTaskForm({
     );
   }
 
+  const effectiveProjectId =
+    defaultProjectId ??
+    (projects.some((p) => p.id === selectedProjectId) ? selectedProjectId : projects[0]?.id ?? "");
+
   return (
     <Card className="tb-animate-in w-full border-[var(--primary-border)]">
       <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
         <div>
           <CardTitle className="text-base">Create task</CardTitle>
           <CardDescription>
-            Add a task to an active project. Assignees are limited to workspace members.
+            {allowOwnerFields
+              ? "Add a task to an active project with optional priority, assignee, start date, and due date."
+              : "Add a task to an active project. Owners can set priority, assignee, and dates."}
           </CardDescription>
         </div>
         <Button
@@ -82,7 +116,7 @@ export function CreateTaskForm({
         </Button>
       </CardHeader>
       <CardContent className="pt-5">
-        <form action={formAction} noValidate className="flex flex-col gap-4">
+        <form key={formKey} action={formAction} noValidate className="flex flex-col gap-4">
           <input type="hidden" name="workspaceId" value={workspaceId} />
 
           {state.status === "error" && state.message ? (
@@ -94,7 +128,7 @@ export function CreateTaskForm({
           {state.status === "success" && state.message ? (
             <Alert variant="success" role="status">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{state.message}</span>
+              <span>{state.message} Add another task below or close when finished.</span>
             </Alert>
           ) : null}
 
@@ -115,7 +149,7 @@ export function CreateTaskForm({
             ) : null}
           </div>
 
-          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {defaultProjectId ? (
               <input type="hidden" name="projectId" value={defaultProjectId} />
             ) : (
@@ -124,7 +158,8 @@ export function CreateTaskForm({
                 <Select
                   id="task-project"
                   name="projectId"
-                  defaultValue={projects[0]?.id}
+                  value={effectiveProjectId}
+                  onChange={(e) => setSelectedProjectId(e.target.value)}
                   disabled={isPending}
                 >
                   {projects.map((p) => (
@@ -154,6 +189,7 @@ export function CreateTaskForm({
                 name="priority"
                 defaultValue="medium"
                 disabled={isPending || !allowOwnerFields}
+                aria-invalid={Boolean(state.fieldErrors?.priority)}
               >
                 {TASK_PRIORITIES.map((p) => (
                   <option key={p} value={p}>
@@ -161,6 +197,9 @@ export function CreateTaskForm({
                   </option>
                 ))}
               </Select>
+              {state.fieldErrors?.priority ? (
+                <p className="text-xs text-[var(--destructive)]">{state.fieldErrors.priority}</p>
+              ) : null}
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -170,6 +209,7 @@ export function CreateTaskForm({
                 name="assigneeId"
                 defaultValue=""
                 disabled={isPending || !allowOwnerFields}
+                aria-invalid={Boolean(state.fieldErrors?.assigneeId)}
               >
                 <option value="">Unassigned</option>
                 {members.map((m) => (
@@ -178,6 +218,23 @@ export function CreateTaskForm({
                   </option>
                 ))}
               </Select>
+              {state.fieldErrors?.assigneeId ? (
+                <p className="text-xs text-[var(--destructive)]">{state.fieldErrors.assigneeId}</p>
+              ) : null}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="task-start">Start date</Label>
+              <Input
+                id="task-start"
+                name="startDate"
+                type="date"
+                disabled={isPending || !allowOwnerFields}
+                aria-invalid={Boolean(state.fieldErrors?.startDate)}
+              />
+              {state.fieldErrors?.startDate ? (
+                <p className="text-xs text-[var(--destructive)]">{state.fieldErrors.startDate}</p>
+              ) : null}
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -187,13 +244,17 @@ export function CreateTaskForm({
                 name="dueDate"
                 type="date"
                 disabled={isPending || !allowOwnerFields}
+                aria-invalid={Boolean(state.fieldErrors?.dueDate)}
               />
+              {state.fieldErrors?.dueDate ? (
+                <p className="text-xs text-[var(--destructive)]">{state.fieldErrors.dueDate}</p>
+              ) : null}
             </div>
           </div>
 
           {!allowOwnerFields ? (
             <p className="text-xs text-[var(--muted-foreground)]">
-              Only workspace owners can set priority, assignee, or due date.
+              Only workspace owners can set priority, assignee, start date, or due date.
             </p>
           ) : null}
 
@@ -206,7 +267,11 @@ export function CreateTaskForm({
               maxLength={5000}
               disabled={isPending}
               placeholder="Add acceptance criteria or helpful context."
+              aria-invalid={Boolean(state.fieldErrors?.description)}
             />
+            {state.fieldErrors?.description ? (
+              <p className="text-xs text-[var(--destructive)]">{state.fieldErrors.description}</p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -226,7 +291,7 @@ export function CreateTaskForm({
               disabled={isPending}
               onClick={() => setOpen(false)}
             >
-              Cancel
+              Close
             </Button>
           </div>
         </form>

@@ -259,8 +259,8 @@ describe("TaskListTable grouped project layout and owner-only inline editing", (
     });
   });
 
-  it("keeps project groups in deterministic alphabetical order", () => {
-    render(
+  it("keeps project groups in deterministic alphabetical order and shows Add task links for active projects", () => {
+    const { unmount } = render(
       <TaskListTable
         workspaceId={WS_ID}
         currentUserId={OWNER_ID}
@@ -275,7 +275,30 @@ describe("TaskListTable grouped project layout and owner-only inline editing", (
       />,
     );
 
-    const links = screen.getAllByRole("link").map((el) => el.textContent);
-    expect(links).toEqual(["Alpha", "Zebra"]);
+    const projectLinks = screen
+      .getAllByRole("link")
+      .filter((el) => el.getAttribute("href")?.includes("/projects/"))
+      .map((el) => el.textContent);
+    expect(projectLinks).toEqual(["Alpha", "Zebra"]);
+
+    const addLinks = screen.getAllByRole("link", { name: /add task/i });
+    expect(addLinks.map((el) => el.getAttribute("href"))).toEqual([
+      `/workspaces/${WS_ID}/tasks?project=p-a&newTask=1`,
+      `/workspaces/${WS_ID}/tasks?project=p-z&newTask=1`,
+    ]);
+    unmount();
+
+    render(
+      <TaskListTable
+        workspaceId={WS_ID}
+        currentUserId={MEMBER_ID}
+        userRole="viewer"
+        items={[makeTask("t1", "Z task", { projectId: "p-z", projectName: "Zebra" })]}
+        total={1}
+        page={1}
+        members={[]}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: /add task/i })).not.toBeInTheDocument();
   });
 });
