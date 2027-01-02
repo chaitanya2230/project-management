@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createTaskAction, deleteTaskAction, moveTaskAction } from "@/features/tasks/actions";
+import {
+  createTaskAction,
+  deleteTaskAction,
+  moveTaskAction,
+  updateTaskAction,
+  updateTaskOwnerFieldsAction,
+} from "@/features/tasks/actions";
 
 const WS_ID = "11111111-1111-4111-8111-111111111111";
 const PROJECT_ID = "22222222-2222-4222-8222-222222222222";
@@ -111,7 +117,7 @@ describe("task server actions authorization boundaries", () => {
               eq: () => ({
                 maybeSingle: async () =>
                   memberCalls === 1
-                    ? { data: { role: "member" }, error: null }
+                    ? { data: { role: "owner" }, error: null }
                     : { data: null, error: null },
               }),
             }),
@@ -240,5 +246,190 @@ describe("task server actions authorization boundaries", () => {
     });
     expect(result.status).toBe("error");
     expect(result.message).toMatch(/permission/i);
+  });
+
+  it("blocks admin and member from setting owner-only fields during task creation", async () => {
+    for (const role of ["admin", "member"] as const) {
+      mockFrom.mockImplementation((table: string) => {
+        if (table === "workspace_members") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({ maybeSingle: async () => ({ data: { role }, error: null }) }),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      });
+
+      const res = await createTaskAction(
+        { status: "idle" },
+        makeForm({
+          workspaceId: WS_ID,
+          projectId: PROJECT_ID,
+          title: "Task",
+          priority: "high",
+        }),
+      );
+      expect(res.status).toBe("error");
+      expect(res.message).toMatch(/owners/i);
+    }
+  });
+
+  it("blocks admin from changing priority/assignee/due date in updateTaskAction, but allows status/title edits when omitted", async () => {
+    let capturedPatch: Record<string, unknown> | null = null;
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: { role: "admin" }, error: null }) }),
+            }),
+          }),
+        };
+      }
+      if (table === "tasks") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: TASK_ID,
+                    project_id: PROJECT_ID,
+                    priority: "medium",
+                    assignee_id: null,
+                    due_date: "2027-02-01",
+                    projects: { status: "active" },
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+          update: (patch: Record<string, unknown>) => {
+            capturedPatch = patch;
+            return {
+              eq: () => ({
+                eq: () => ({
+                  select: async () => ({ data: [{ id: TASK_ID }], error: null }),
+                }),
+              }),
+            };
+          },
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const blocked = await updateTaskAction(
+      { status: "idle" },
+      makeForm({
+        workspaceId: WS_ID,
+        taskId: TASK_ID,
+        title: "Task",
+        status: "in_progress",
+        priority: "urgent",
+      }),
+    );
+    expect(blocked.status).toBe("error");
+    expect(blocked.message).toMatch(/owners/i);
+    expect(capturedPatch).toBeNull();
+
+    const allowed = await updateTaskAction(
+      { status: "idle" },
+      makeForm({
+        workspaceId: WS_ID,
+        taskId: TASK_ID,
+        title: "Updated Task",
+        status: "in_progress",
+      }),
+    );
+    expect(allowed.status).toBe("success");
+    expect(capturedPatch).toEqual({
+      title: "Updated Task",
+      description: null,
+      status: "in_progress",
+    });
+  });
+
+  it("enforces owner-only inline updates in updateTaskOwnerFieldsAction", async () => {
+    for (const role of ["admin", "member", "viewer"] as const) {
+      mockFrom.mockImplementation((table: string) => {
+        if (table === "workspace_members") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({ maybeSingle: async () => ({ data: { role }, error: null }) }),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      });
+
+      const res = await updateTaskOwnerFieldsAction({
+        workspaceId: WS_ID,
+        taskId: TASK_ID,
+        priority: "high",
+      });
+      expect(res.status).toBe("error");
+      expect(res.message).toMatch(/owners/i);
+    }
+
+    let capturedPatch: Record<string, unknown> | null = null;
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "workspace_members") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { role: "owner", user_id: OTHER_USER_ID }, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "tasks") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: { id: TASK_ID, project_id: PROJECT_ID, projects: { status: "active" } },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+          update: (patch: Record<string, unknown>) => {
+            capturedPatch = patch;
+            return {
+              eq: () => ({
+                eq: () => ({
+                  select: async () => ({ data: [{ id: TASK_ID }], error: null }),
+                }),
+              }),
+            };
+          },
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const ok = await updateTaskOwnerFieldsAction({
+      workspaceId: WS_ID,
+      taskId: TASK_ID,
+      priority: "urgent",
+      assigneeId: OTHER_USER_ID,
+      dueDate: "2027-03-10",
+    });
+    expect(ok.status).toBe("success");
+    expect(capturedPatch).toEqual({
+      priority: "urgent",
+      assignee_id: OTHER_USER_ID,
+      due_date: "2027-03-10",
+    });
   });
 });

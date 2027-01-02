@@ -164,6 +164,20 @@ describe("20270102000013_system_templates.sql security, idempotency, and payload
     expect(sql).toMatch(/\(pt\.is_system = true AND pt\.workspace_id IS NULL\)/);
     expect(sql).toMatch(/ON CONFLICT \(slug\) WHERE is_system = true\s+DO UPDATE SET/);
     expect(sql).not.toMatch(/DO UPDATE SET[\s\S]*usage_count\s*=/);
+    // Regression guard for PostgreSQL 42702 (ambiguous project_id OUT variable in UPDATE tasks)
+    expect(sql).toMatch(/UPDATE public\.tasks AS t[\s\S]*AND t\.project_id = v_project_id/);
+    expect(sql).not.toMatch(/WHERE id = v_succ_id\s+AND project_id = v_project_id/);
+
+    const m14 = readFileSync(
+      path.resolve(
+        process.cwd(),
+        "supabase/migrations/20270102000014_fix_create_project_rpc_ambiguity.sql",
+      ),
+      "utf8",
+    ).replace(/--.*$/gm, "");
+    expect(m14).toMatch(/UPDATE public\.tasks AS t[\s\S]*AND t\.project_id = v_project_id/);
+    expect(m14).not.toMatch(/WHERE id = v_succ_id\s+AND project_id = v_project_id/);
+    expect(m14).toMatch(/SECURITY DEFINER\s+SET search_path = ''/);
 
     const matches = [...rawSql.matchAll(/\$tpl_payload\$([\s\S]*?)\$tpl_payload\$::jsonb/g)];
     expect(matches).toHaveLength(5);

@@ -7,7 +7,7 @@ import type { TaskItem } from "@/features/tasks/queries";
 import { TASK_PRIORITY_LABELS } from "@/features/tasks/utils";
 import type { TaskAssigneeOption } from "@/features/tasks/components/create-task-form";
 import { TASK_PRIORITIES, TASK_STATUSES, TASK_STATUS_LABELS } from "@/lib/constants";
-import { canDeleteTask, canEditTask } from "@/lib/auth/permissions";
+import { canDeleteTask, canEditTask, canManageTaskPlanning } from "@/lib/auth/permissions";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,7 @@ export function TaskDetailSheet({
 
   const isArchived = task.projectStatus === "archived";
   const allowEdit = canEditTask(userRole) && !isArchived;
+  const allowOwnerFields = canManageTaskPlanning(userRole) && !isArchived;
   const allowDelete =
     canDeleteTask({
       actorRole: userRole,
@@ -133,7 +134,7 @@ export function TaskDetailSheet({
                   id="detail-task-priority"
                   name="priority"
                   defaultValue={task.priority}
-                  disabled={!allowEdit || editPending}
+                  disabled={!allowOwnerFields || editPending}
                 >
                   {TASK_PRIORITIES.map((p) => (
                     <option key={p} value={p}>
@@ -149,7 +150,7 @@ export function TaskDetailSheet({
                   id="detail-task-assignee"
                   name="assigneeId"
                   defaultValue={task.assigneeId ?? ""}
-                  disabled={!allowEdit || editPending}
+                  disabled={!allowOwnerFields || editPending}
                 >
                   <option value="">Unassigned</option>
                   {members.map((m) => (
@@ -167,9 +168,14 @@ export function TaskDetailSheet({
                   name="dueDate"
                   type="date"
                   defaultValue={task.dueDate ?? ""}
-                  disabled={!allowEdit || editPending}
+                  disabled={!allowOwnerFields || editPending}
                 />
               </div>
+              {allowEdit && !allowOwnerFields ? (
+                <p className="text-[11px] text-[var(--muted-foreground)] sm:col-span-2">
+                  Only workspace owners can change priority, assignee, or due date.
+                </p>
+              ) : null}
             </div>
 
             <div className="flex flex-col gap-1.5">

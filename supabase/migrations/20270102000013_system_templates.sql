@@ -507,11 +507,11 @@ BEGIN
     v_succ_id := private.try_parse_uuid(v_task_map ->> v_key);
     v_pred_id := private.try_parse_uuid(v_task_map ->> v_parent_key);
     IF v_succ_id IS NOT NULL AND v_pred_id IS NOT NULL THEN
-      UPDATE public.tasks
+      UPDATE public.tasks AS t
       SET parent_task_id = v_pred_id
-      WHERE id = v_succ_id
-        AND project_id = v_project_id
-        AND workspace_id = p_workspace_id;
+      WHERE t.id = v_succ_id
+        AND t.project_id = v_project_id
+        AND t.workspace_id = p_workspace_id;
     END IF;
   END LOOP;
 
@@ -549,9 +549,9 @@ BEGIN
     p_workspace_id, p_template_id, v_project_id, v_uid, p_idempotency_key
   );
 
-  UPDATE public.project_templates
-  SET usage_count = usage_count + 1
-  WHERE id = p_template_id;
+  UPDATE public.project_templates AS pt
+  SET usage_count = pt.usage_count + 1
+  WHERE pt.id = p_template_id;
 
   RETURN QUERY SELECT v_project_id, false;
 END;

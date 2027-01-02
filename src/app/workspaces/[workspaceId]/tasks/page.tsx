@@ -74,6 +74,7 @@ export default async function WorkspaceTasksPage({
           {showCreate ? (
             <CreateTaskForm
               workspaceId={workspaceId}
+              userRole={ctx.workspace.role}
               projects={projectOptions}
               members={memberOptions}
             />

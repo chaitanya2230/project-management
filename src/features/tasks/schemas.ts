@@ -51,16 +51,46 @@ export const createTaskSchema = z.object({
   dueDate: optionalDateSchema,
 });
 
+const nullableUuidPatchSchema = z
+  .union([z.null(), z.string().trim()])
+  .transform((value) => (value && value.length > 0 ? value : null))
+  .refine((value) => value === null || uuidSchema.safeParse(value).success, {
+    message: "Select a valid workspace member.",
+  });
+
+const nullableDatePatchSchema = z
+  .union([z.null(), z.string().trim()])
+  .transform((value) => (value && value.length > 0 ? value : null))
+  .refine((value) => value === null || /^\d{4}-\d{2}-\d{2}$/.test(value), {
+    message: "Enter a valid date (YYYY-MM-DD).",
+  });
+
 export const updateTaskSchema = z.object({
   workspaceId: uuidSchema,
   taskId: uuidSchema,
   title: titleSchema,
   description: descriptionSchema,
   status: taskStatusSchema,
-  priority: taskPrioritySchema,
-  assigneeId: optionalUuidSchema,
-  dueDate: optionalDateSchema,
+  priority: taskPrioritySchema.optional(),
+  assigneeId: nullableUuidPatchSchema.optional(),
+  dueDate: nullableDatePatchSchema.optional(),
 });
+
+export const updateTaskOwnerFieldsSchema = z
+  .object({
+    workspaceId: uuidSchema,
+    taskId: uuidSchema,
+    priority: taskPrioritySchema.optional(),
+    assigneeId: nullableUuidPatchSchema.optional(),
+    dueDate: nullableDatePatchSchema.optional(),
+  })
+  .refine(
+    (value) =>
+      value.priority !== undefined ||
+      value.assigneeId !== undefined ||
+      value.dueDate !== undefined,
+    { message: "Provide at least one field to update." },
+  );
 
 export const moveTaskSchema = z.object({
   workspaceId: uuidSchema,

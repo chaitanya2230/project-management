@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, Loader2, Plus, X } from "lucide-react";
 import { createTaskAction, type TaskFormState } from "@/features/tasks/actions";
 import { TASK_PRIORITY_LABELS } from "@/features/tasks/utils";
 import { TASK_PRIORITIES, TASK_STATUSES, TASK_STATUS_LABELS } from "@/lib/constants";
+import { canManageTaskPlanning } from "@/lib/auth/permissions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { WorkspaceRole } from "@/types/domain";
 
 const INITIAL_STATE: TaskFormState = { status: "idle" };
 
@@ -27,6 +29,7 @@ export interface TaskAssigneeOption {
 
 interface CreateTaskFormProps {
   workspaceId: string;
+  userRole: WorkspaceRole;
   projects: TaskProjectOption[];
   members: TaskAssigneeOption[];
   defaultProjectId?: string;
@@ -34,12 +37,14 @@ interface CreateTaskFormProps {
 
 export function CreateTaskForm({
   workspaceId,
+  userRole,
   projects,
   members,
   defaultProjectId,
 }: CreateTaskFormProps) {
   const [open, setOpen] = React.useState(false);
   const [state, formAction, isPending] = React.useActionState(createTaskAction, INITIAL_STATE);
+  const allowOwnerFields = canManageTaskPlanning(userRole);
 
   if (projects.length === 0) {
     return null;
@@ -144,7 +149,12 @@ export function CreateTaskForm({
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="task-priority">Priority</Label>
-              <Select id="task-priority" name="priority" defaultValue="medium" disabled={isPending}>
+              <Select
+                id="task-priority"
+                name="priority"
+                defaultValue="medium"
+                disabled={isPending || !allowOwnerFields}
+              >
                 {TASK_PRIORITIES.map((p) => (
                   <option key={p} value={p}>
                     {TASK_PRIORITY_LABELS[p]}
@@ -155,7 +165,12 @@ export function CreateTaskForm({
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="task-assignee">Assignee</Label>
-              <Select id="task-assignee" name="assigneeId" defaultValue="" disabled={isPending}>
+              <Select
+                id="task-assignee"
+                name="assigneeId"
+                defaultValue=""
+                disabled={isPending || !allowOwnerFields}
+              >
                 <option value="">Unassigned</option>
                 {members.map((m) => (
                   <option key={m.userId} value={m.userId}>
@@ -167,9 +182,20 @@ export function CreateTaskForm({
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="task-due">Due date</Label>
-              <Input id="task-due" name="dueDate" type="date" disabled={isPending} />
+              <Input
+                id="task-due"
+                name="dueDate"
+                type="date"
+                disabled={isPending || !allowOwnerFields}
+              />
             </div>
           </div>
+
+          {!allowOwnerFields ? (
+            <p className="text-xs text-[var(--muted-foreground)]">
+              Only workspace owners can set priority, assignee, or due date.
+            </p>
+          ) : null}
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="task-description">Description (optional)</Label>

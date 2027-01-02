@@ -110,6 +110,10 @@ export function canEditTask(role: WorkspaceRole): boolean {
   return role === "owner" || role === "admin" || role === "member";
 }
 
+export function canManageTaskPlanning(role: WorkspaceRole): boolean {
+  return role === "owner";
+}
+
 export function canDeleteTask(params: {
   actorRole: WorkspaceRole;
   actorUserId: string;

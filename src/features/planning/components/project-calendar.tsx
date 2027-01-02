@@ -50,6 +50,7 @@ import {
   canEditMilestone,
   canEditTask,
   canManageCalendarEvent,
+  canManageTaskPlanning,
 } from "@/lib/auth/permissions";
 import { TASK_PRIORITIES, TASK_STATUS_LABELS } from "@/lib/constants";
 import { Alert } from "@/components/ui/alert";
@@ -214,7 +215,7 @@ export function ProjectCalendar({
 
   const canDragItem = (item: UnifiedCalendarItem): boolean => {
     if (projectArchived) return false;
-    if (item.kind === "task") return canEditTask(userRole);
+    if (item.kind === "task") return canManageTaskPlanning(userRole);
     if (item.kind === "milestone") return canEditMilestone(userRole);
     return canManageCalendarEvent({
       actorRole: userRole,
