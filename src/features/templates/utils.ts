@@ -134,6 +134,7 @@ export function addBusinessDaysIso(isoDate: string, businessDays: number): strin
 }
 
 export interface TemplateStats {
+  phaseCount: number;
   taskListCount: number;
   taskCount: number;
   subtaskCount: number;
@@ -142,31 +143,51 @@ export interface TemplateStats {
   datedItemCount: number;
   earliestDate: string | null;
   latestDate: string | null;
+  maxOffsetDays: number | null;
 }
 
 export function getTemplateStats(payload: TemplatePayload): TemplateStats {
   const dates: string[] = [];
   let subtaskCount = 0;
+  let maxOffsetDays: number | null = null;
+  let offsetDatedCount = 0;
 
   for (const t of payload.tasks) {
     if (t.parentKey) subtaskCount += 1;
     if (t.startDate) dates.push(t.startDate);
     if (t.dueDate) dates.push(t.dueDate);
+    if (t.startOffsetDays != null) {
+      offsetDatedCount += 1;
+      maxOffsetDays =
+        maxOffsetDays === null ? t.startOffsetDays : Math.max(maxOffsetDays, t.startOffsetDays);
+    }
+    if (t.dueOffsetDays != null) {
+      offsetDatedCount += 1;
+      maxOffsetDays =
+        maxOffsetDays === null ? t.dueOffsetDays : Math.max(maxOffsetDays, t.dueOffsetDays);
+    }
   }
   for (const m of payload.milestones) {
     if (m.dueDate) dates.push(m.dueDate);
+    if (m.dueOffsetDays != null) {
+      offsetDatedCount += 1;
+      maxOffsetDays =
+        maxOffsetDays === null ? m.dueOffsetDays : Math.max(maxOffsetDays, m.dueOffsetDays);
+    }
   }
 
   dates.sort();
   return {
+    phaseCount: payload.phases?.length ?? payload.taskLists.length,
     taskListCount: payload.taskLists.length,
     taskCount: payload.tasks.length,
     subtaskCount,
     milestoneCount: payload.milestones.length,
     dependencyCount: payload.dependencies.length,
-    datedItemCount: dates.length,
+    datedItemCount: dates.length > 0 ? dates.length : offsetDatedCount,
     earliestDate: dates[0] ?? null,
     latestDate: dates[dates.length - 1] ?? null,
+    maxOffsetDays,
   };
 }
 
@@ -277,6 +298,11 @@ export function applyDateHandlingToStructure(
     };
   }
 
+  const skipWeekends = Boolean(options.skipWeekends);
+  const hasOffsets =
+    tasks.some((t) => t.startOffsetDays != null || t.dueOffsetDays != null) ||
+    milestones.some((m) => m.dueOffsetDays != null);
+
   const allDates: string[] = [];
   for (const t of tasks) {
     if (t.startDate) allDates.push(t.startDate);
@@ -286,7 +312,7 @@ export function applyDateHandlingToStructure(
     if (m.dueDate) allDates.push(m.dueDate);
   }
 
-  if (allDates.length === 0) {
+  if (allDates.length === 0 && !hasOffsets) {
     // Do not invent dates for undated items.
     return {
       tasks: tasks.map((t) => ({ ...t })),
@@ -294,9 +320,36 @@ export function applyDateHandlingToStructure(
     };
   }
 
+  // Relative offset mode (built-in system templates):
+  // exact date = projectStart + offsetDays (or Mon-Fri business days when skipWeekends is enabled).
+  if (hasOffsets) {
+    const effectiveAnchor = skipWeekends ? snapToNextBusinessDay(newStart) : newStart;
+    const resolveOffset = (offset: number | null | undefined): string | null => {
+      if (offset == null) return null;
+      return skipWeekends
+        ? addBusinessDaysIso(effectiveAnchor, offset)
+        : addDaysIso(effectiveAnchor, offset);
+    };
+
+    return {
+      tasks: tasks.map((t) => {
+        const nextStart =
+          t.startOffsetDays != null ? resolveOffset(t.startOffsetDays) : t.startDate;
+        let nextDue = t.dueOffsetDays != null ? resolveOffset(t.dueOffsetDays) : t.dueDate;
+        if (nextStart && nextDue && nextDue < nextStart) {
+          nextDue = nextStart;
+        }
+        return { ...t, startDate: nextStart, dueDate: nextDue };
+      }),
+      milestones: milestones.map((m) => ({
+        ...m,
+        dueDate: m.dueOffsetDays != null ? resolveOffset(m.dueOffsetDays) : m.dueDate,
+      })),
+    };
+  }
+
   allDates.sort();
   const anchor = allDates[0]!;
-  const skipWeekends = Boolean(options.skipWeekends);
 
   if (!skipWeekends) {
     const offset = calendarDaysBetween(anchor, newStart);

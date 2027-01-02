@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Lock, Play, Users } from "lucide-react";
+import { ArrowLeft, Lock, Play, ShieldCheck, Users } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
+import { TemplateIcon } from "@/features/templates/components/template-icon";
 import { TemplatePreviewContent } from "@/features/templates/components/template-preview-content";
 import { TemplateStructureEditor } from "@/features/templates/components/template-structure-editor";
 import { getWorkspaceTemplate } from "@/features/templates/queries";
@@ -32,14 +33,18 @@ export default async function TemplateDetailPage({
     actorUserId: ctx.userId,
     templateCreatedBy: template.createdBy,
     visibility: template.visibility,
+    isSystem: template.isSystem,
   });
-  const allowUse = canUseTemplate({
-    actorRole: ctx.workspace.role,
-    actorUserId: ctx.userId,
-    templateCreatedBy: template.createdBy,
-    visibility: template.visibility,
-    isArchived: Boolean(template.archivedAt),
-  });
+  const allowUse =
+    !template.pendingDbSeed &&
+    canUseTemplate({
+      actorRole: ctx.workspace.role,
+      actorUserId: ctx.userId,
+      templateCreatedBy: template.createdBy,
+      visibility: template.visibility,
+      isArchived: Boolean(template.archivedAt),
+      isSystem: template.isSystem,
+    });
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -52,25 +57,26 @@ export default async function TemplateDetailPage({
             </Link>
           </Button>
         }
-        icon={
-          <span
-            className="h-4 w-4 rounded-full ring-2 ring-black/10 dark:ring-white/15"
-            style={{ backgroundColor: template.color ?? "#0b6b6a" }}
-            aria-hidden="true"
-          />
-        }
+        icon={<TemplateIcon name={template.icon} color={template.color} />}
         title={template.name}
-        description={`${template.description ?? "No description provided."} · Created by ${template.creatorName} · Used ${template.usageCount} ${template.usageCount === 1 ? "time" : "times"}`}
+        description={`${template.description ?? "No description provided."} · Created by ${template.creatorName}${template.pendingDbSeed ? " · Pending DB migration" : ` · Used ${template.usageCount} ${template.usageCount === 1 ? "time" : "times"}`}`}
         badge={
           <>
-            <Badge variant={template.visibility === "private" ? "warning" : "secondary"}>
-              {template.visibility === "private" ? (
-                <Lock className="h-3 w-3" aria-hidden="true" />
-              ) : (
-                <Users className="h-3 w-3" aria-hidden="true" />
-              )}
-              {template.visibility === "private" ? "Private" : "Workspace"}
-            </Badge>
+            {template.isSystem ? (
+              <Badge variant="default">
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                Built-in
+              </Badge>
+            ) : (
+              <Badge variant={template.visibility === "private" ? "warning" : "secondary"}>
+                {template.visibility === "private" ? (
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <Users className="h-3 w-3" aria-hidden="true" />
+                )}
+                {template.visibility === "private" ? "Private" : "Workspace"}
+              </Badge>
+            )}
             <Badge variant="outline">{template.category}</Badge>
             {template.archivedAt ? <Badge variant="destructive">Archived</Badge> : null}
           </>

@@ -5,8 +5,12 @@ import { ArrowLeft, LayoutTemplate } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { CreateProjectFromTemplateWizard } from "@/features/templates/components/create-project-from-template-wizard";
 import { getWorkspaceTemplate } from "@/features/templates/queries";
-import { getWorkspaceContext, listWorkspaceMembers } from "@/features/workspaces/queries";
-import { canUseTemplate } from "@/lib/auth/permissions";
+import {
+  getWorkspaceContext,
+  listUserWorkspaces,
+  listWorkspaceMembers,
+} from "@/features/workspaces/queries";
+import { canCreateProject, canUseTemplate } from "@/lib/auth/permissions";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -23,7 +27,7 @@ export default async function UseTemplatePage({
   if (!ctx) notFound();
 
   const template = await getWorkspaceTemplate(workspaceId, templateId);
-  if (!template) notFound();
+  if (!template || template.pendingDbSeed) notFound();
 
   if (
     !canUseTemplate({
@@ -32,12 +36,23 @@ export default async function UseTemplatePage({
       templateCreatedBy: template.createdBy,
       visibility: template.visibility,
       isArchived: Boolean(template.archivedAt),
+      isSystem: template.isSystem,
     })
   ) {
     notFound();
   }
 
-  const members = await listWorkspaceMembers(workspaceId, ctx.userId);
+  const [members, allWorkspaces] = await Promise.all([
+    listWorkspaceMembers(workspaceId, ctx.userId),
+    listUserWorkspaces(),
+  ]);
+
+  const eligibleWorkspaces = template.isSystem
+    ? allWorkspaces
+        .filter((ws) => canCreateProject(ws.role))
+        .map((ws) => ({ id: ws.id, name: ws.name }))
+    : [{ id: workspaceId, name: ctx.workspace.name }];
+  const defaultStartDate = new Date().toISOString().slice(0, 10);
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -58,6 +73,8 @@ export default async function UseTemplatePage({
       <CreateProjectFromTemplateWizard
         workspaceId={workspaceId}
         workspaceName={ctx.workspace.name}
+        eligibleWorkspaces={eligibleWorkspaces}
+        defaultStartDate={defaultStartDate}
         template={template}
         members={members.map((m) => ({ userId: m.userId, displayName: m.displayName }))}
       />

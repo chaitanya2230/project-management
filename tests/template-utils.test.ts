@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BUILT_IN_PROJECT_TEMPLATES } from "@/features/templates/built-in-templates";
 import type { TemplatePayload } from "@/features/templates/schemas";
 import {
   addBusinessDaysIso,
@@ -165,5 +166,81 @@ describe("template utilities", () => {
     expect(normalized.tasks).toHaveLength(1);
     expect(normalized.tasks[0]?.title).toBe("Legacy task");
     expect(normalized.tasks[0]?.priority).toBe("high");
+  });
+
+  it("shifts explicit relative offsets directly from project start date (Milestone 3)", () => {
+    const offsetTasks = [
+      {
+        key: "t1",
+        listKey: null,
+        milestoneKey: null,
+        parentKey: null,
+        title: "Offset task",
+        description: null,
+        status: "todo" as const,
+        priority: "high" as const,
+        position: 1000,
+        startDate: null,
+        dueDate: null,
+        startOffsetDays: 3,
+        dueOffsetDays: 5,
+        assigneeId: null,
+      },
+    ];
+    const offsetMilestones = [
+      { key: "m1", title: "Gate", description: null, dueDate: null, dueOffsetDays: 5 },
+    ];
+
+    const shifted = applyDateHandlingToStructure(offsetTasks, offsetMilestones, {
+      mode: "shift",
+      newStartDate: "2027-01-10",
+      skipWeekends: false,
+    });
+    expect(shifted.tasks[0]?.startDate).toBe("2027-01-13");
+    expect(shifted.tasks[0]?.dueDate).toBe("2027-01-15");
+    expect(shifted.milestones[0]?.dueDate).toBe("2027-01-15");
+
+    // Weekend-skipping from Saturday 2027-01-09 snaps to Monday 2027-01-11
+    const bizShifted = applyDateHandlingToStructure(offsetTasks, offsetMilestones, {
+      mode: "shift",
+      newStartDate: "2027-01-09",
+      skipWeekends: true,
+    });
+    expect(bizShifted.tasks[0]?.startDate).toBe("2027-01-14");
+    expect(bizShifted.tasks[0]?.dueDate).toBe("2027-01-18");
+    expect(isWeekendIso(bizShifted.milestones[0]!.dueDate!)).toBe(false);
+  });
+
+  it("builds complete independent project structures for all five built-in templates", () => {
+    for (const tpl of BUILT_IN_PROJECT_TEMPLATES) {
+      const built = buildProjectStructureFromTemplate({
+        payload: tpl.payload,
+        includedTaskListKeys: tpl.payload.taskLists.map((l) => l.key),
+        includedTaskKeys: tpl.payload.tasks.map((t) => t.key),
+        includedMilestoneKeys: tpl.payload.milestones.map((m) => m.key),
+        includeDependencies: true,
+        dateOptions: {
+          mode: "shift",
+          newStartDate: "2027-01-10",
+          skipWeekends: false,
+        },
+        assignmentMode: "clear",
+        validMemberIds: new Set([USER_IN_WS]),
+      });
+
+      expect(built.taskLists).toHaveLength(tpl.payload.taskLists.length);
+      expect(built.tasks).toHaveLength(tpl.payload.tasks.length);
+      expect(built.milestones).toHaveLength(tpl.payload.milestones.length);
+      expect(built.dependencies).toHaveLength(tpl.payload.dependencies.length);
+      for (const task of built.tasks) {
+        expect(task.assigneeId).toBeNull();
+        expect(task.startDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(task.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(task.startDate! <= task.dueDate!).toBe(true);
+      }
+      for (const ms of built.milestones) {
+        expect(ms.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      }
+    }
   });
 });

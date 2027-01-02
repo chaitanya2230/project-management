@@ -476,13 +476,19 @@ export interface Database {
       project_templates: {
         Row: {
           id: string;
-          workspace_id: string;
+          workspace_id: string | null;
           name: string;
           description: string | null;
           category: string;
           visibility: "private" | "workspace";
           icon: string | null;
           color: string | null;
+          is_system: boolean;
+          slug: string | null;
+          template_version: number;
+          is_featured: boolean;
+          tags: string[];
+          estimated_duration: string | null;
           usage_count: number;
           archived_at: string | null;
           task_definitions: Json;

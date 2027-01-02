@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { extractFieldErrors } from "@/features/auth/schemas";
+import { BUILT_IN_PROJECT_TEMPLATES } from "@/features/templates/built-in-templates";
 import { snapshotProjectStructure } from "@/features/templates/queries";
 import {
   createBlankTemplateSchema,
@@ -63,6 +64,54 @@ async function getCallerRole(
 
   if (error || !data) return null;
   return data.role;
+}
+
+async function fetchTemplateForWrite(
+  supabase: NonNullable<Awaited<ReturnType<typeof createServerSupabaseClient>>>,
+  workspaceId: string,
+  templateId: string,
+): Promise<{
+  id: string;
+  created_by: string | null;
+  visibility: "private" | "workspace";
+  is_system: boolean;
+} | null> {
+  const primary = await supabase
+    .from("project_templates")
+    .select("id, created_by, visibility, is_system")
+    .eq("workspace_id", workspaceId)
+    .eq("id", templateId)
+    .maybeSingle();
+
+  if (!primary.error) {
+    return primary.data
+      ? {
+          id: primary.data.id,
+          created_by: primary.data.created_by,
+          visibility: primary.data.visibility,
+          is_system: Boolean(primary.data.is_system),
+        }
+      : null;
+  }
+
+  if (primary.error.code === "42703") {
+    const legacy = await supabase
+      .from("project_templates")
+      .select("id, created_by, visibility")
+      .eq("workspace_id", workspaceId)
+      .eq("id", templateId)
+      .maybeSingle();
+    if (legacy.error || !legacy.data) return null;
+    return {
+      id: legacy.data.id,
+      created_by: legacy.data.created_by,
+      visibility: legacy.data.visibility,
+      is_system: false,
+    };
+  }
+
+  console.error("[templates] failed to fetch template for write", { code: primary.error.code });
+  return null;
 }
 
 function revalidateTemplatePaths(workspaceId: string, templateId?: string) {
@@ -265,21 +314,22 @@ export async function updateTemplateAction(
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role) return { status: "error", message: MESSAGES.forbidden };
 
-  const { data: existing } = await supabase
-    .from("project_templates")
-    .select("id, created_by, visibility")
-    .eq("workspace_id", parsed.data.workspaceId)
-    .eq("id", parsed.data.templateId)
-    .maybeSingle();
+  const existing = await fetchTemplateForWrite(
+    supabase,
+    parsed.data.workspaceId,
+    parsed.data.templateId,
+  );
 
   if (!existing) return { status: "error", message: MESSAGES.notFound };
 
   if (
+    existing.is_system ||
     !canEditTemplate({
       actorRole: role,
       actorUserId: user.id,
       templateCreatedBy: existing.created_by,
       visibility: existing.visibility,
+      isSystem: existing.is_system,
     })
   ) {
     return { status: "error", message: MESSAGES.forbidden };
@@ -349,23 +399,76 @@ export async function duplicateTemplateAction(
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role || !canCreateTemplate(role)) return { status: "error", message: MESSAGES.forbidden };
 
-  const { data: source } = await supabase
-    .from("project_templates")
-    .select(
-      "id, name, description, category, visibility, icon, color, task_definitions, template_payload, created_by",
-    )
-    .eq("workspace_id", parsed.data.workspaceId)
-    .eq("id", parsed.data.templateId)
-    .maybeSingle();
+  let source: {
+    name: string;
+    description: string | null;
+    category: string;
+    visibility: "private" | "workspace";
+    icon: string | null;
+    color: string | null;
+    payload: TemplatePayload;
+    isSystem: boolean;
+  } | null = null;
 
-  if (!source) return { status: "error", message: MESSAGES.notFound };
+  if (parsed.data.templateId.startsWith("builtin:")) {
+    const slug = parsed.data.templateId.slice("builtin:".length);
+    const builtIn = BUILT_IN_PROJECT_TEMPLATES.find((t) => t.slug === slug);
+    if (!builtIn) return { status: "error", message: MESSAGES.notFound };
+    source = {
+      name: builtIn.name,
+      description: builtIn.description,
+      category: builtIn.category,
+      visibility: "workspace",
+      icon: builtIn.icon,
+      color: builtIn.color,
+      payload: builtIn.payload,
+      isSystem: true,
+    };
+  } else {
+    const primary = await supabase
+      .from("project_templates")
+      .select(
+        "id, name, description, category, visibility, icon, color, is_system, task_definitions, template_payload, created_by",
+      )
+      .eq("id", parsed.data.templateId)
+      .or(
+        `workspace_id.eq.${parsed.data.workspaceId},and(is_system.eq.true,workspace_id.is.null)`,
+      )
+      .maybeSingle();
 
-  if (source.visibility === "private" && source.created_by !== user.id) {
-    return { status: "error", message: MESSAGES.notFound };
+    const row =
+      primary.error?.code === "42703"
+        ? (
+            await supabase
+              .from("project_templates")
+              .select(
+                "id, name, description, category, visibility, icon, color, task_definitions, template_payload, created_by",
+              )
+              .eq("workspace_id", parsed.data.workspaceId)
+              .eq("id", parsed.data.templateId)
+              .maybeSingle()
+          ).data
+        : primary.data;
+
+    if (!row) return { status: "error", message: MESSAGES.notFound };
+    const isSystem = Boolean((row as { is_system?: boolean }).is_system);
+    if (!isSystem && row.visibility === "private" && row.created_by !== user.id) {
+      return { status: "error", message: MESSAGES.notFound };
+    }
+    source = {
+      name: row.name,
+      description: row.description,
+      category: row.category,
+      visibility: isSystem ? "workspace" : row.visibility,
+      icon: row.icon,
+      color: row.color,
+      payload: normalizeTemplatePayload(row.template_payload, row.task_definitions),
+      isSystem,
+    };
   }
 
   const copyName = (parsed.data.name ?? `${source.name} (Copy)`).slice(0, 100);
-  const payload = normalizeTemplatePayload(source.template_payload, source.task_definitions);
+  const payload = source.payload;
 
   const { data: created, error } = await supabase
     .from("project_templates")
@@ -374,7 +477,7 @@ export async function duplicateTemplateAction(
       name: copyName,
       description: source.description,
       category: source.category,
-      visibility: parsed.data.visibility ?? source.visibility,
+      visibility: parsed.data.visibility ?? (source.isSystem ? "workspace" : source.visibility),
       icon: source.icon,
       color: source.color,
       task_definitions: buildTaskDefinitionsMirror(payload.tasks) as unknown as Json,
@@ -417,21 +520,22 @@ export async function setTemplateArchivedAction(
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role) return { status: "error", message: MESSAGES.forbidden };
 
-  const { data: existing } = await supabase
-    .from("project_templates")
-    .select("id, created_by, visibility")
-    .eq("workspace_id", parsed.data.workspaceId)
-    .eq("id", parsed.data.templateId)
-    .maybeSingle();
+  const existing = await fetchTemplateForWrite(
+    supabase,
+    parsed.data.workspaceId,
+    parsed.data.templateId,
+  );
 
   if (!existing) return { status: "error", message: MESSAGES.notFound };
 
   if (
+    existing.is_system ||
     !canEditTemplate({
       actorRole: role,
       actorUserId: user.id,
       templateCreatedBy: existing.created_by,
       visibility: existing.visibility,
+      isSystem: existing.is_system,
     })
   ) {
     return { status: "error", message: MESSAGES.forbidden };
@@ -479,21 +583,22 @@ export async function deleteTemplateAction(
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role) return { status: "error", message: MESSAGES.forbidden };
 
-  const { data: existing } = await supabase
-    .from("project_templates")
-    .select("id, created_by, visibility")
-    .eq("workspace_id", parsed.data.workspaceId)
-    .eq("id", parsed.data.templateId)
-    .maybeSingle();
+  const existing = await fetchTemplateForWrite(
+    supabase,
+    parsed.data.workspaceId,
+    parsed.data.templateId,
+  );
 
   if (!existing) return { status: "error", message: MESSAGES.notFound };
 
   if (
+    existing.is_system ||
     !canDeleteTemplate({
       actorRole: role,
       actorUserId: user.id,
       templateCreatedBy: existing.created_by,
       visibility: existing.visibility,
+      isSystem: existing.is_system,
     })
   ) {
     return { status: "error", message: MESSAGES.forbidden };
@@ -537,17 +642,34 @@ export async function createProjectFromTemplateAction(
   const role = await getCallerRole(supabase, parsed.data.workspaceId, user.id);
   if (!role || !canCreateProject(role)) return { status: "error", message: MESSAGES.forbidden };
 
-  const { data: template } = await supabase
+  const primaryTemplate = await supabase
     .from("project_templates")
     .select(
-      "id, workspace_id, visibility, created_by, archived_at, task_definitions, template_payload",
+      "id, workspace_id, is_system, visibility, created_by, archived_at, task_definitions, template_payload",
     )
-    .eq("workspace_id", parsed.data.workspaceId)
     .eq("id", parsed.data.templateId)
+    .or(
+      `workspace_id.eq.${parsed.data.workspaceId},and(is_system.eq.true,workspace_id.is.null)`,
+    )
     .maybeSingle();
+
+  const template =
+    primaryTemplate.error?.code === "42703"
+      ? (
+          await supabase
+            .from("project_templates")
+            .select(
+              "id, workspace_id, visibility, created_by, archived_at, task_definitions, template_payload",
+            )
+            .eq("workspace_id", parsed.data.workspaceId)
+            .eq("id", parsed.data.templateId)
+            .maybeSingle()
+        ).data
+      : primaryTemplate.data;
 
   if (!template) return { status: "error", message: MESSAGES.notFound };
 
+  const isSystem = Boolean((template as { is_system?: boolean }).is_system);
   if (
     !canUseTemplate({
       actorRole: role,
@@ -555,6 +677,7 @@ export async function createProjectFromTemplateAction(
       templateCreatedBy: template.created_by,
       visibility: template.visibility,
       isArchived: Boolean(template.archived_at),
+      isSystem,
     })
   ) {
     return {
